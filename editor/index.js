@@ -1,7 +1,7 @@
 // Loaded only for the signed-in author. Without it the plain Markdown box still works.
 import { safeUrl } from "../src/markdown.js";
 import { icon, named } from "../src/icons.js";
-import { store, thumbnail } from "./images.js";
+import { squares, store, thumbnail } from "./images.js";
 import { createRich } from "./rich.js";
 
 const MODE = "halflog-editor";
@@ -214,6 +214,25 @@ for (const button of document.querySelectorAll("[data-copy]"))
     if (!done) box.select();
     button.form.querySelector(".status").textContent = done ? "コピーしました。" : "選んだので、コピーしてください。";
   });
+
+const own = document.querySelector(".site-icon");
+if (own) {
+  const status = own.querySelector(".status");
+  const send = async (parts) => {
+    status.textContent = "送信中…";
+    try {
+      const data = new FormData();
+      for (const [name, value] of Object.entries(await parts())) data.set(name, value, ...(value instanceof Blob ? ["icon.png"] : []));
+      const response = await fetch("/admin/icon", { method: "POST", body: data });
+      if (!response.ok) throw new Error((await response.json()).error);
+      location.reload();
+    } catch (e) {
+      status.textContent = /アイコン|R2/.test(e.message) ? e.message : "この画像は読み込めませんでした。";
+    }
+  };
+  own.querySelector("input").addEventListener("change", (e) => e.target.files[0] && send(() => squares(e.target.files[0])));
+  own.querySelector("button").addEventListener("click", () => confirm("アイコンを外しますか？") && send(async () => ({ off: "1" })));
+}
 
 // Pictures that came in without a small version get one the next time their owner looks at them.
 const shrunk = new Set();

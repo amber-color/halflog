@@ -13,6 +13,7 @@ Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when y
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
 - A picture page: every image as an endless grid of squares, each linking to its post
 - The front page is a 3D map of posts that fills the screen: posts gather around the hashtag they share, links between posts join them. Drag to turn, pinch to zoom, tap a hashtag to go closer. Square dots hold pictures. A search turns the map from one find to the next. Turn it off in the settings for an ordinary timeline
+- Pick a picture in the settings and it becomes the site's icon: in browser tabs, on phone home screens and beside the name
 - A connector for Claude: ask it to post, edit or search for you. Create the address in the settings and add it to Claude as a custom connector without sign-in. Anyone who has the address can post, so treat it like a password; the settings can replace it or switch it off
 - Link cards: an address on a line of its own shows the page's title and picture, and YouTube videos play in place
 - A calendar of each month, with photos on the days that have them

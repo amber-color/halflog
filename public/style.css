@@ -46,6 +46,7 @@ svg { display: block; flex: none; }
 }
 .search input:focus-visible { outline: 0; }
 @media (min-width: 40rem) { .search { --open: 20rem; } }
+.site .name img { display: inline-block; width: 1.75rem; height: 1.75rem; margin: 0 .5rem 0 0; object-fit: cover; border-radius: 22%; vertical-align: -.375rem; }
 .site .name { display: inline-block; max-width: calc(100% - 3.5rem); }
 header.site { margin-bottom: 1.5rem; }
 
@@ -109,7 +110,7 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .edit { padding: .5rem; margin: -.5rem 0; }
 .edit svg { width: 18px; height: 18px; }
 .pager a { padding: .625rem; }
-.editor label:not(.file), .settings label, .login label { display: block; margin-bottom: .75rem; font-size: .875rem; }
+.editor label:not(.file), .settings label:where(:not(.file)), .login label { display: block; margin-bottom: .75rem; font-size: .875rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .status { flex: 1; font-size: .8125rem; color: var(--soft); }
 .error { color: var(--bad); }
@@ -172,6 +173,8 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .list a { display: flex; gap: 1rem; padding: .625rem 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .list time { flex: none; min-width: 2.75rem; color: var(--soft); font-size: .875rem; }
 .list a > :last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.site-icon { display: flex; align-items: center; gap: .5rem; }
+.site-icon > img { width: 3.5rem; height: 3.5rem; margin-right: .5rem; object-fit: cover; border-radius: 22%; }
 .settings .check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .check input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }
 

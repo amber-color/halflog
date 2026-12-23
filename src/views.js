@@ -67,16 +67,16 @@ export function page(ctx, { title, body, description, image, type = "website", n
 <meta property="og:type" content="${type}">
 <meta property="og:url" content="${esc(url.origin + url.pathname)}">
 <meta property="og:site_name" content="${esc(settings.title)}">
-${image ? `<meta property="og:image" content="${esc(new URL(image, url.origin).href)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
+${image ? `<meta property="og:image" content="${esc(new URL(image, url.origin).href)}">\n<meta name="twitter:card" content="summary_large_image">` : `${settings.touch ? `<meta property="og:image" content="${esc(url.origin + settings.touch)}">\n` : ""}<meta name="twitter:card" content="summary">`}
 ${noindex ? '<meta name="robots" content="noindex">' : ""}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+${settings.icon ? `<link rel="icon" href="${esc(settings.icon)}" type="image/png">\n<link rel="apple-touch-icon" href="${esc(settings.touch)}">` : '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'}
 <link rel="alternate" type="application/rss+xml" title="${esc(settings.title)}" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
 ${/<article class="(note|post)"|<img /.test(body) ? '<script src="/rise.js"></script>\n' : ""}</head>
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
 <form class="search" action="/search" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(["/search", "/all"].includes(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
-<a class="name" href="/">${esc(settings.title)}</a>
+<a class="name" href="/">${settings.icon ? `<img src="${esc(settings.icon)}" alt="">` : ""}${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 </header>
 <main>
@@ -221,6 +221,7 @@ export const adminHome = (ctx, { drafts, connector, saved }) =>
     title: "設定", noindex: true,
     body: `<h1 class="unseen">設定</h1>
 ${drafts.length ? `<h2 class="heading">下書き</h2><ul class="drafts">${drafts.map((d) => `<li><a href="/admin/edit/${d.id}">${esc(d.title || excerpt(d.body, 40) || "（本文なし）")}</a> ${time(d.updated_at, ctx.env)}</li>`).join("")}</ul>` : ""}
+<div class="settings site-icon"><img src="${esc(ctx.settings.icon || "/favicon.svg")}" alt=""><label class="file" title="アイコンを選ぶ">${icon("image")}<input type="file" aria-label="アイコンを選ぶ" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label><button class="plain danger" type="button"${ctx.settings.icon ? "" : " hidden"} ${named("アイコンを外す")}>${icon("trash")}</button><span class="status" role="status"></span></div>
 <form class="settings" method="post" action="/admin/settings">
 ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>サイト名<input name="title" value="${esc(ctx.settings.title)}" maxlength="100" required></label>

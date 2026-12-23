@@ -51,6 +51,24 @@ async function upload(request, env) {
   return json({ url: `/media/${key}` });
 }
 
+/** The site's picture: `icon` for tabs and beside the name, `touch` on a solid ground for home screens. */
+async function saveIcon({ env, settings }, form) {
+  const values = { icon: "", touch: "" };
+  if (!form.has("off")) {
+    if (!env.MEDIA) return json({ error: "画像の置き場所（R2）がまだつながっていません。" }, 503);
+    for (const name of Object.keys(values)) {
+      const file = form.get(name);
+      const data = file && typeof file !== "string" && file.size < 2000000 ? await file.arrayBuffer() : null;
+      if (!data || imageType(data)?.[0] !== "png") return json({ error: "アイコンを読み込めませんでした。" }, 415);
+      values[name] = `/media/${await keep(env, data)}`;
+    }
+  }
+  await db.setSettings(env.DB, values);
+  const old = [settings.icon, settings.touch].filter(Boolean).map((u) => u.slice(7));
+  if (old.length) await env.MEDIA?.delete(old);
+  return json(values);
+}
+
 /** Gives the view the previews its links need. New ones are fetched meanwhile, for the next visit. */
 async function withCards(ctx, posts) {
   const urls = [...new Set(posts.flatMap(view.linksIn))].filter((u) => !u.startsWith(ctx.url.origin + "/")).slice(0, 200);
@@ -120,6 +138,7 @@ async function admin(ctx, request, path) {
       await mcpKey.renew(env.DB, form.has("off"));
       return go("/admin");
     }
+    if (path === "/admin/icon") return saveIcon(ctx, form);
     if (path === "/admin/save") return savePost(ctx, form);
     if (path === "/admin/delete") {
       await db.remove(env.DB, Number(form.get("id")));

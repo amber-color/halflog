@@ -41,3 +41,27 @@ export async function store(file) {
   if (!response.ok) throw new Error(result.error);
   return result.url;
 }
+
+/** Two squares for the site's icon: one as drawn, one on white for home screens, which show no transparency. */
+export async function squares(file) {
+  const picture = new Image(); // unlike createImageBitmap, takes SVG too
+  picture.src = URL.createObjectURL(file);
+  await picture.decode();
+  const w = picture.naturalWidth || 512, h = picture.naturalHeight || 512, side = Math.min(w, h);
+  const draw = (size, inset, ground) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const pen = canvas.getContext("2d");
+    if (ground) (pen.fillStyle = ground), pen.fillRect(0, 0, size, size);
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(picture, (w - side) / 2, (h - side) / 2, side, side, inset, inset, size - inset * 2, size - inset * 2);
+    return canvas;
+  };
+  const icon = draw(256, 0);
+  const seen = icon.getContext("2d");
+  const cutOut = [[2, 2], [253, 2], [2, 253], [253, 253]].some(([x, y]) => seen.getImageData(x, y, 1, 1).data[3] < 250);
+  const touch = draw(512, cutOut ? 56 : 0, "#fff");
+  URL.revokeObjectURL(picture.src);
+  const png = (canvas) => new Promise((done) => canvas.toBlob(done, "image/png"));
+  return { icon: await png(icon), touch: await png(touch) };
+}
