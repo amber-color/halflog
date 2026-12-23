@@ -47,6 +47,10 @@ export function slugError(slug) {
 
 export const pathOf = (post) => "/" + (post.slug || post.id);
 
+const wordsOf = (q) => (q ?? "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
+// instr() rather than LIKE: D1 caps LIKE patterns at 50 bytes, about 16 Japanese characters.
+const HAS_WORD = "instr(lower(p.title || ' ' || p.body), ?) > 0";
+
 /** Returns up to PAGE_SIZE posts plus whether another page follows. */
 export async function list(db, { kind, tag, q, page = 1, status = "published" } = {}) {
   const where = ["p.status = ?"];
@@ -58,10 +62,9 @@ export async function list(db, { kind, tag, q, page = 1, status = "published" } 
     where.push("p.id IN (SELECT post_id FROM tags WHERE tag = ?)");
     args.push(tag);
   }
-  // instr() rather than LIKE: D1 caps LIKE patterns at 50 bytes, about 16 Japanese characters.
-  for (const word of q ? q.split(/\s+/).filter(Boolean).slice(0, 5) : []) {
-    where.push("instr(lower(p.title || ' ' || p.body), ?) > 0");
-    args.push(word.toLowerCase());
+  for (const word of wordsOf(q)) {
+    where.push(HAS_WORD);
+    args.push(word);
   }
   const { results } = await db
     .prepare(
@@ -145,7 +148,8 @@ export async function graph(db, origin) {
     index.set(p.id, nodes.length).set(String(p.id), nodes.length);
     if (p.slug) index.set(p.slug, nodes.length);
     const label = excerpt(p.title || p.body.slice(0, 200).replace(/#[\p{L}\p{N}_ー]+/gu, ""), 14) || "画像";
-    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p) });
+    const picture = p.body.match(/!\[[^\]]*\]\(([^)\s]+)/)?.[1];
+    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p), ...(picture && { image: picture.startsWith("/media/") ? picture : "" }) });
   }
   for (const o of old.results) if (index.has(o.post_id) && !index.has(o.slug)) index.set(o.slug, index.get(o.post_id));
 
@@ -183,6 +187,34 @@ export async function graph(db, origin) {
     }
   }
   return { nodes, edges };
+}
+
+/** Published posts holding every word, each with the few lines around the first one, for the map. */
+export async function hits(db, q) {
+  const words = wordsOf(q);
+  if (!words.length) return { words, hits: [] };
+  const { results } = await db
+    .prepare(
+      `SELECT p.id, p.slug, p.title, max(instr(lower(p.body), ?) - 30, 1) AS start, substr(p.body, max(instr(lower(p.body), ?) - 30, 1), 240) AS part
+       FROM posts p WHERE p.status = 'published' ${words.map(() => `AND ${HAS_WORD}`).join(" ")}
+       ORDER BY p.published_at DESC, p.id DESC LIMIT ?`,
+    )
+    .bind(words[0], words[0], ...words, GRAPH_POSTS)
+    .all();
+  return { words, hits: results.map((p) => ({ url: pathOf(p), title: p.title, text: snippet(p.part, p.start > 1) })) };
+}
+
+/** Plain words from a piece cut out of a post, which may begin or end in the middle of a link. */
+export function snippet(part, cut = false) {
+  const text = part
+    .replace(cut ? /^[^\s()[\]]*\)/ : /^$/, "")
+    .replace(/!\[[^\]]*(\](\([^)]*\)?)?|$)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)?/g, "$1")
+    .replace(/^(#{1,4} |> ?|- |\d+\. |```.*$)/gm, "")
+    .replace(/\*\*|~~|`|\\(?=[^\w\s])/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (cut && text ? "…" : "") + text;
 }
 
 export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "", graph: "on" };

@@ -32,3 +32,9 @@ test("reading a page's own description", () => {
   const sjis = Uint8Array.from([...Buffer.from('<meta charset="Shift_JIS"><title>'), 0x93, 0xfa, 0x8b, 0x4c, ...Buffer.from("</title>")]);
   assert.equal(describe(decode(sjis, "text/html"), "https://a.example/").title, "日記");
 });
+
+test("search snippets are plain words, even cut from the middle of a link", async () => {
+  const { snippet } = await import("../src/db.js");
+  assert.equal(snippet("/media/a.jpg) 夜は **ラーメン** を\n- [店](https://a.b/c) で ![](/media/b.jp", true), "… 夜は ラーメン を 店 で".replace("… ", "…"));
+  assert.equal(snippet("## 見出し\n(かっこ) 文"), "見出し (かっこ) 文");
+});

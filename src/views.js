@@ -75,7 +75,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 </head>
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
-<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
+<form class="search" action="/search" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(["/search", "/all"].includes(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 </header>
@@ -127,12 +127,14 @@ export function gallery(ctx, { posts, more, page: n }) {
 }
 
 /** The front page: the map fills the screen. */
-export const home = (ctx) =>
+export const home = (ctx, q = "") =>
   page(ctx, {
     stage: true,
+    title: q && `「${q}」の検索結果`,
     body: `<h1 class="unseen">${esc(ctx.settings.title)}</h1>
 <div class="graph"><canvas aria-hidden="true"></canvas></div>
-<noscript><p><a href="/all">すべての投稿</a></p></noscript>
+<div class="found" hidden><a><strong></strong><span></span></a><a class="count" ${named("一覧で見る")}></a></div>
+<noscript><p><a href="/all${q && `?q=${encodeURIComponent(q)}`}">すべての投稿</a></p></noscript>
 <script src="/graph.js" defer></script>`,
   });
 

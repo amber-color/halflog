@@ -163,6 +163,8 @@ async function showCalendar(ctx) {
   return send(view.page(ctx, { title: `${year}.${String(month).padStart(2, "0")}`, body: view.calendar(ctx, { year, month, day, posts, newer, older }) }));
 }
 
+const asked = (url) => (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+
 async function route(ctx, request, path) {
   const { env, url } = ctx;
   if (path === "/admin" || path.startsWith("/admin/")) return admin(ctx, request, path);
@@ -176,7 +178,7 @@ async function route(ctx, request, path) {
     return send(view.page(ctx, { title, body: view.timeline(ctx, { ...found, page: n, ...rest }) }));
   };
   if (path === "/" && ctx.settings.graph === "on") return send(view.home(ctx));
-  if (path === "/" || path === "/all") return show({});
+  if (path === "/" || (path === "/all" && !url.searchParams.get("q"))) return show({});
   if (path === "/new") return ctx.admin ? send(view.newPage(ctx)) : go("/admin");
   if (path === "/posts") return show({ kind: "posts" }, { title: "記事", heading: "記事", empty: "まだ記事がありません。" });
   if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", heading: "つぶやき", empty: "まだつぶやきがありません。" });
@@ -185,11 +187,14 @@ async function route(ctx, request, path) {
     return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));
   }
   if (path === "/calendar") return showCalendar(ctx);
+  if (path === "/hits.json") return json(await db.hits(env.DB, asked(url)));
   if (path === "/graph.json") return json(await db.graph(env.DB, url.origin));
   if (path === "/feed.xml") return send(view.feed(ctx, (await db.list(env.DB)).posts), 200, "application/rss+xml; charset=utf-8");
-  if (path === "/search") {
-    const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+  if (path === "/search" || path === "/all") {
+    const q = asked(url);
     if (!q) return go("/");
+    // The map looks for the word itself; /all?q= is the same search as a list.
+    if (path === "/search" && ctx.settings.graph === "on") return send(view.home(ctx, q));
     return show({ q }, { title: `「${q}」の検索結果`, heading: `「${q}」の検索結果`, empty: "見つかりませんでした。別の言葉で試してください。" });
   }
   if (path.startsWith("/tag/")) {
