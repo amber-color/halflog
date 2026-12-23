@@ -5,7 +5,6 @@ import * as db from "./db.js";
 import { excerpt } from "./markdown.js";
 import { setIcon } from "./icon.js";
 import { copy } from "./media.js";
-import { importPost } from "./note.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const NAME = "secret_mcp";
@@ -204,14 +203,7 @@ const TOOLS = [
     name: "add_image", title: "画像を置く", annotations: writes,
     description: "Web上の画像（10MBまで）を写して、本文に貼るMarkdownを返す。撮影場所などの情報は消す。",
     inputSchema: schema({ url: str("画像のURL") }, ["url"]),
-    async run(env, url, input, warm) {
-      const old = input.url.match(/^https:\/\/note\.com\/ame16\/n\/(\w+)(\?dry)?$/); // temporary: the owner's articles on note
-      if (old) {
-        const { post, report } = await importPost(env, old[1], !!old[2], (slug) => db.byPath(env.DB, slug)).catch((e) => { throw new Refusal(e.message); });
-        if (old[2]) return { ...post, report };
-        const { date, ...rest } = post;
-        return { ...show(env, url, await write(env, { ...rest, status: "published", at: moment(date, zone(env)) }, warm)), report };
-      }
+    async run(env, url, input) {
       const src = await copy(env, input.url).catch((e) => { throw new Refusal(e.message); });
       return { markdown: `![](${src})`, url: url.origin + src };
     },
