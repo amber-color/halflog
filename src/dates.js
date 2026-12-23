@@ -27,3 +27,10 @@ export function startOfDay(year, month, day, tz) {
 export const monthKey = ({ year, month }) => `${year}-${pad(month)}`;
 export const daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 export const weekday = (year, month, day) => new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+
+/** Reads "2026-12-23 20:51" (or just the day) as a local time. Returns null for anything else. */
+export function moment(text, tz) {
+  const m = text.match(/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d))?$/)?.slice(1).map((n) => Number(n ?? 0));
+  if (!m || m[1] < 1 || m[1] > 12 || m[2] < 1 || m[2] > daysIn(m[0], m[1]) || m[3] > 23 || m[4] > 59) return null;
+  return startOfDay(m[0], m[1], m[2], tz) + (m[3] * 60 + m[4]) * 60000;
+}

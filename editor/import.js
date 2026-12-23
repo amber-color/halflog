@@ -1,5 +1,5 @@
 import { store } from "./images.js";
-import { asTag, posts } from "./tegalog.js";
+import { baseOf, finish, pageUrl, posts } from "../src/tegalog.js";
 
 async function bring(url) {
   const response = await fetch(`/admin/fetch?url=${encodeURIComponent(url)}`);
@@ -8,41 +8,35 @@ async function bring(url) {
 }
 
 async function run(form, say, bar) {
-  const base = new URL(form.elements.url.value.trim());
-  base.search = base.hash = "";
+  const base = baseOf(form.elements.url.value.trim());
   const known = new Map((await (await fetch("/admin/imported")).json()).map((r) => [r.source, r.id]));
 
   const found = new Map();
   for (let n = 1; n <= 1000; n++) {
     say(`読み込み中… ${found.size}件`);
     const before = found.size;
-    const html = await (await bring(`${base}?page=${n}`)).text();
+    const html = await (await bring(pageUrl(base, n))).text();
     for (const post of posts(html, base)) if (!found.has(post.source)) found.set(post.source, post);
     if (found.size === before) break; // past the end, or the same page again
   }
   if (!found.size) throw new Error("投稿が見つかりませんでした。てがろぐの公開ページのURLか確認してください。");
 
-  const all = [...found.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.number - b.number));
+  const all = [...found.values()];
   const wanted = all.filter((p) => !known.has(p.source));
   bar.max = wanted.length || 1;
   bar.hidden = false;
   let done = 0, missing = 0;
   for (const post of wanted) {
     say(`取り込み中… ${done} / ${wanted.length}件。この画面を開いたままにしてください。`);
-    for (const picture of post.pictures) {
+    const content = post.open();
+    for (const picture of content.pictures) {
       try {
         picture.attrs.src = await store(await bring(picture.attrs.src));
       } catch {
         missing++; // keeps pointing at the original
       }
     }
-    let body = post.markdown();
-    // Links between the old posts become links between the new ones.
-    for (const [source, id] of known) body = body.replaceAll(`](${source})`, `](/${id})`);
-    if (form.elements.category.checked) {
-      const tags = post.categories.map(asTag).filter((t) => !new RegExp(`${t}(?![\\p{L}\\p{N}_ー])`, "iu").test(body));
-      if (tags.length) body += (/(^|\s)#\S+$/.test(body) ? " " : "\n") + tags.join(" ");
-    }
+    const body = finish(content.markdown(), known, form.elements.category.checked ? post.categories : []);
     const data = new FormData();
     data.set("source", post.source);
     data.set("at", post.at);

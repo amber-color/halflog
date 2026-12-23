@@ -1,6 +1,8 @@
 import * as auth from "./auth.js";
-import { daysIn, local, monthKey, startOfDay, zone } from "./dates.js";
+import { daysIn, local, moment, monthKey, startOfDay, zone } from "./dates.js";
 import * as db from "./db.js";
+import { imageType, keep, MAX_UPLOAD, thumbKey } from "./media.js";
+import { handleMcp, mcpKey } from "./mcp.js";
 import * as view from "./views.js";
 
 const HEADERS = {
@@ -8,7 +10,6 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
 };
-const MAX_UPLOAD = 10 * 1024 * 1024;
 const MAX_BODY = 200000;
 
 const send = (body, status = 200, type = "text/html; charset=utf-8", extra = {}) =>
@@ -16,26 +17,24 @@ const send = (body, status = 200, type = "text/html; charset=utf-8", extra = {})
 const json = (data, status = 200) => send(JSON.stringify(data), status, "application/json");
 const go = (to, status = 303, extra = {}) => new Response(null, { status, headers: { ...HEADERS, location: to, ...extra } });
 
-/** Trusts the file's own bytes, not the name or type the browser sent. */
-function imageType(b) {
-  const text = (from, to) => String.fromCharCode(...b.slice(from, to));
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["jpg", "image/jpeg"];
-  if (text(1, 4) === "PNG" && b[0] === 0x89) return ["png", "image/png"];
-  if (/^GIF8[79]a$/.test(text(0, 6))) return ["gif", "image/gif"];
-  if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return ["webp", "image/webp"];
-  return null;
-}
-
-const thumbKey = (key) => `${key.slice(0, 36)}.thumb`;
-
 async function media(request, env, key, small) {
   if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(key)) return null;
   const options = { onlyIf: request.headers };
   // Pictures uploaded before thumbnails existed fall back to the full size.
-  const object = (small && (await env.MEDIA.get(thumbKey(key), options))) || (await env.MEDIA.get(key, options));
+  const thumb = small && (await env.MEDIA.get(thumbKey(key), options));
+  const object = thumb || (await env.MEDIA.get(key, options));
   if (!object) return null;
   const headers = { ...HEADERS, "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", etag: object.httpEtag, "cache-control": "public, max-age=31536000, immutable" };
+  if (small && !thumb) Object.assign(headers, { "cache-control": "public, max-age=300", "x-no-thumb": "1" });
   return object.body ? new Response(object.body, { headers }) : new Response(null, { status: 304, headers });
+}
+
+async function keepThumb(env, key, thumb) {
+  if (!thumb || typeof thumb === "string" || thumb.size > 500000) return false;
+  const small = await thumb.arrayBuffer();
+  if (imageType(small)?.[0] !== "jpg") return false;
+  await env.MEDIA.put(thumbKey(key), small, { httpMetadata: { contentType: "image/jpeg" } });
+  return true;
 }
 
 async function upload(request, env) {
@@ -45,16 +44,9 @@ async function upload(request, env) {
   const file = form.get("file");
   if (!file || typeof file === "string") return json({ error: "画像がありません。" }, 400);
   if (file.size > MAX_UPLOAD) return json({ error: "画像は10MBまでです。" }, 413);
-  const data = await file.arrayBuffer();
-  const type = imageType(new Uint8Array(data, 0, Math.min(12, data.byteLength)));
-  if (!type) return json({ error: "使える画像はJPEG、PNG、WebP、GIFです。" }, 415);
-  const key = `${crypto.randomUUID()}.${type[0]}`;
-  await env.MEDIA.put(key, data, { httpMetadata: { contentType: type[1] } });
-  const thumb = form.get("thumb");
-  if (thumb && typeof thumb !== "string" && thumb.size < 500000) {
-    const small = await thumb.arrayBuffer();
-    if (imageType(new Uint8Array(small, 0, Math.min(12, small.byteLength)))?.[0] === "jpg") await env.MEDIA.put(thumbKey(key), small, { httpMetadata: { contentType: "image/jpeg" } });
-  }
+  const key = await keep(env, await file.arrayBuffer());
+  if (!key) return json({ error: "使える画像はJPEG、PNG、WebP、GIFです。" }, 415);
+  await keepThumb(env, key, form.get("thumb"));
   return json({ url: `/media/${key}` });
 }
 
@@ -75,11 +67,9 @@ async function fetchFor(url) {
 async function importOne(env, form) {
   const body = String(form.get("body") ?? "").trim();
   const source = String(form.get("source") ?? "");
-  const at = String(form.get("at") ?? "").match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/)?.slice(1).map(Number);
+  const at = moment(String(form.get("at") ?? ""), zone(env))
   if (!body || body.length > MAX_BODY || !/^https?:\/\/.{1,500}$/.test(source) || !at) return json({ error: "取り込めない投稿です。" }, 400);
-  const [year, month, day, hour, minute] = at;
-  const ms = startOfDay(year, month, day, zone(env)) + (hour * 60 + minute) * 60000;
-  return json({ id: await db.importPost(env.DB, source, { body, at: ms }) });
+  return json({ id: await db.importPost(env.DB, source, { body, at }) });
 }
 
 async function savePost(ctx, form) {
@@ -125,6 +115,14 @@ async function admin(ctx, request, path) {
     if (path === "/admin/upload") return upload(request, env);
     if (path === "/admin/logout") return go("/", 303, { "set-cookie": auth.clearCookie(request) });
     const form = await request.formData();
+    if (path === "/admin/thumb") {
+      const key = String(form.get("key") ?? "").match(/^\/media\/([0-9a-f-]{36}\.\w+)$/)?.[1];
+      return json({ ok: !!key && !!(await env.MEDIA?.head(key)) && (await keepThumb(env, key, form.get("thumb"))) });
+    }
+    if (path === "/admin/mcp") {
+      await mcpKey.renew(env.DB, form.has("off"));
+      return go("/admin");
+    }
     if (path === "/admin/save") return savePost(ctx, form);
     if (path === "/admin/import") return importOne(env, form);
     if (path === "/admin/import/undo") {
@@ -150,7 +148,7 @@ async function admin(ctx, request, path) {
   if (path === "/admin") {
     const imports = (await db.imported(env.DB)).length;
     const { results } = await env.DB.prepare("SELECT * FROM posts WHERE status = 'draft' ORDER BY updated_at DESC LIMIT 50").all();
-    return send(view.adminHome(ctx, { drafts: results, imports, saved: url.searchParams.has("saved") }));
+    return send(view.adminHome(ctx, { drafts: results, imports, connector: await mcpKey.address(env.DB, url.origin), saved: url.searchParams.has("saved") }));
   }
   if (path === "/admin/imported") return json(await db.imported(env.DB));
   if (path === "/admin/fetch") return fetchFor(url.searchParams.get("url"));
@@ -231,6 +229,7 @@ export async function handle(request, env) {
     if (path.startsWith("/media/")) return (await media(request, env, path.slice(7), url.searchParams.has("thumb"))) ?? send("Not Found", 404, "text/plain");
     if (!env.DB) return send("halflog: D1データベースを DB という名前でつないで、もう一度デプロイしてください。", 503, "text/plain; charset=utf-8");
     await db.ensureSchema(env.DB);
+    if (path.startsWith("/mcp/")) return (await handleMcp(request, env, url, path.slice(5))) ?? send("Not Found", 404, "text/plain");
     const [settings, isAdmin] = await Promise.all([db.getSettings(env.DB), auth.isAdmin(request, env)]);
     const ctx = { env, url, settings, admin: isAdmin };
     return (await route(ctx, request, path)) ?? send(view.message(ctx, "ページが見つかりません", "削除されたか、URLが変わったのかもしれません。"), 404);

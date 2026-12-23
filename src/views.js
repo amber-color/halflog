@@ -175,7 +175,7 @@ export const loginForm = (ctx, { error, setup }) =>
       : `<h1 class="heading">ログイン</h1><form class="login" method="post" action="/admin/login">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<label>パスワード<input type="password" name="password" autocomplete="current-password" required autofocus></label><button ${named("ログイン")}>${icon("enter")}</button></form>`,
   });
 
-export const adminHome = (ctx, { drafts, imports, saved }) =>
+export const adminHome = (ctx, { drafts, imports, connector, saved }) =>
   page(ctx, {
     title: "設定", noindex: true,
     body: `<h1 class="unseen">設定</h1>
@@ -187,6 +187,10 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3">${esc(ctx.settings.links)}</textarea></label>
 <label class="check"><input type="checkbox" name="graph"${ctx.settings.graph === "on" ? " checked" : ""}>トップにつながりの図を出す</label>
 <button ${named("保存")}>${icon("check")}</button>
+</form>
+<form class="settings" method="post" action="/admin/mcp"${connector ? ' data-confirm="接続用URLを作り直しますか？今のURLは使えなくなります。"' : ""}>
+<label>Claudeとつなぐ${connector ? `（接続用URL。知っている人は誰でも投稿できます）<input readonly value="${esc(connector)}">` : ""}</label>
+<div class="row"><button${connector ? ' class="plain" type="button" data-copy' : ""} ${named(connector ? "URLをコピー" : "接続用URLを作る")}>${icon(connector ? "copy" : "plug")}</button>${connector ? `<button class="plain" ${named("URLを作り直す")}>${icon("renew")}</button><button class="plain danger" name="off" value="1" ${named("つなぐのをやめる")}>${icon("unplug")}</button>` : ""}<span class="status" role="status"></span></div>
 </form>
 <form class="import settings">
 <label>てがろぐから取り込む（公開ページのURL）<input name="url" type="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>

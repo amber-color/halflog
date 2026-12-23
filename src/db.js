@@ -33,7 +33,7 @@ export function ensureSchema(db) {
 }
 
 export const PAGE_SIZE = 20;
-const RESERVED = new Set(["admin", "posts", "notes", "images", "calendar", "tag", "search", "media", "feed"]);
+const RESERVED = new Set(["admin", "posts", "notes", "images", "calendar", "mcp", "tag", "search", "media", "feed"]);
 
 export function slugError(slug) {
   if (!slug) return null;
@@ -124,11 +124,18 @@ export async function save(db, { id, title, slug, body, status, at }) {
 export const imported = async (db) => (await db.prepare("SELECT source, post_id AS id FROM imports").all()).results;
 
 /** Adds a post from elsewhere once; the same source a second time changes nothing. */
-export async function importPost(db, source, post) {
+export async function importPost(db, source, { body, at }) {
   const known = await db.prepare("SELECT post_id AS id FROM imports WHERE source = ?").bind(source).first();
   if (known) return known.id;
-  const { id } = await save(db, { title: "", slug: "", status: "published", ...post });
-  await db.prepare("INSERT INTO imports (source, post_id) VALUES (?, ?)").bind(source, id).run();
+  // Few statements on purpose: one request may only run a limited number of them.
+  const { id } = await db
+    .prepare("INSERT INTO posts (title, body, status, created_at, updated_at, published_at) VALUES ('', ?, 'published', ?, ?, ?) RETURNING id")
+    .bind(body, at, Date.now(), at)
+    .first();
+  await db.batch([
+    db.prepare("INSERT INTO imports (source, post_id) VALUES (?, ?)").bind(source, id),
+    db.prepare("INSERT OR IGNORE INTO tags (post_id, tag) SELECT ?, value FROM json_each(?)").bind(id, JSON.stringify(render(body).tags)),
+  ]);
   return id;
 }
 
@@ -138,6 +145,9 @@ export const undoImport = (db) =>
     db.prepare("DELETE FROM posts WHERE id IN (SELECT post_id FROM imports)"),
     db.prepare("DELETE FROM imports"),
   ]);
+
+export const allTags = async (db) =>
+  (await db.prepare("SELECT t.tag, count(*) AS count FROM tags t JOIN posts p ON p.id = t.post_id WHERE p.status = 'published' GROUP BY t.tag ORDER BY count DESC, t.tag LIMIT 500").all()).results;
 
 export const remove = (db, id) =>
   db.batch(["DELETE FROM tags WHERE post_id = ?", "DELETE FROM old_slugs WHERE post_id = ?", "DELETE FROM posts WHERE id = ?"].map((s) => db.prepare(s).bind(id)));
@@ -189,7 +199,7 @@ export async function graph(db, origin) {
 export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "", graph: "on" };
 
 export async function getSettings(db) {
-  const { results } = await db.prepare("SELECT key, value FROM settings").all();
+  const { results } = await db.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'secret_%'").all();
   return { ...DEFAULT_SETTINGS, ...Object.fromEntries(results.map((r) => [r.key, r.value])) };
 }
 

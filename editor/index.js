@@ -1,7 +1,7 @@
 // Loaded only for the signed-in author. Without it the plain Markdown box still works.
 import { safeUrl } from "../src/markdown.js";
 import { icon, named } from "../src/icons.js";
-import { store } from "./images.js";
+import { store, thumbnail } from "./images.js";
 import "./import.js";
 import { createRich } from "./rich.js";
 
@@ -206,4 +206,26 @@ function setup(form) {
 for (const form of document.querySelectorAll(".editor")) setup(form);
 
 for (const form of document.querySelectorAll("form[data-confirm]"))
-  form.addEventListener("submit", (e) => confirm(form.dataset.confirm) || e.preventDefault());
+  form.addEventListener("submit", (e) => confirm(e.submitter?.name === "off" ? "つなぐのをやめますか？" : form.dataset.confirm) || e.preventDefault());
+
+for (const button of document.querySelectorAll("[data-copy]"))
+  button.addEventListener("click", async () => {
+    const box = button.form.querySelector("input[readonly]");
+    const done = await navigator.clipboard.writeText(box.value).then(() => true, () => false);
+    if (!done) box.select();
+    button.form.querySelector(".status").textContent = done ? "コピーしました。" : "選んだので、コピーしてください。";
+  });
+
+// Pictures that came in without a small version get one the next time their owner looks at them.
+(async () => {
+  for (const { src } of document.querySelectorAll(".gallery img[src*='?thumb']")) {
+    const response = await fetch(src, { cache: "no-store" });
+    if (!response.ok || !response.headers.has("x-no-thumb")) continue;
+    const thumb = await thumbnail(await response.blob()).catch(() => null);
+    if (!thumb) continue;
+    const data = new FormData();
+    data.set("key", new URL(src).pathname);
+    data.set("thumb", thumb, "thumb");
+    await fetch("/admin/thumb", { method: "POST", body: data });
+  }
+})().catch(() => {});
