@@ -125,10 +125,10 @@
     room = clamp((bottom - top) * 0.16, 30, 110);
     midY = restY - lift * room;
     const whole = (Math.min(width - 24, bottom - top) / 2 / reach) * 1.08;
-    base = nodes.length > 15 ? Math.max(whole, Math.max(width, height) / 2 / bulk) : whole;
+    base = nodes.length > 15 ? Math.max(whole, (Math.max(width, height) / 2 / bulk) * 1.45) : whole;
     LEAST = whole / base;
-    MOST = Math.max(2.4, (reach / 9) * LEAST);
-    HOP = clamp((reach / 20) * LEAST, 1.9, MOST); // how close a search goes
+    MOST = Math.max(1.8, (reach / 9) * LEAST);
+    HOP = clamp((reach / 20) * LEAST, 1.35, MOST); // how close a search goes
     busy = [".site .name", ".site p", ".lens", ".dock"].flatMap((q) => [...document.querySelectorAll(q)]).map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]);
     canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
     pen.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -156,7 +156,7 @@
     const edge = (k, pick) => pick(...all.map((n) => n.ball.at[k] + n.off[k]));
     lookTo = tag ? [0, 1, 2].map((k) => (edge(k, Math.min) + edge(k, Math.max)) / 2) : [0, 0, 0];
     const far = Math.max(12, ...all.map((n) => Math.hypot(...n.ball.at.map((v, k) => v + n.off[k] - lookTo[k]))));
-    zoomTo = tag ? clamp((reach / (far * 1.1)) * LEAST, 1.05, MOST) : 1;
+    zoomTo = tag ? clamp((reach / (far * 0.9)) * LEAST, 0.75, MOST) : 1;
   }
 
   // --- Search. `hits` are the dots found, in the order the turning figure brings them round.
@@ -323,7 +323,7 @@
     const grown = still.matches ? 1 : 1 - (1 - clamp(born / 1.1, 0, 1)) ** 3;
     const seen = reach / zoom; // how far from the middle still counts as here
     const camera = reach * 3;
-    const swell = Math.min(zoom ** 0.45, 2.4) * (nodes.length > 120 && zoom < 1.5 ? 0.85 : 1);
+    const swell = Math.min((zoom * 1.45) ** 0.45, 2.4) * (nodes.length > 120 && zoom < 0.9 ? 0.85 : 1);
     for (const n of nodes) {
       const [px, py, pz] = [0, 1, 2].map((k) => (n.ball.at[k] + n.off[k] * grown) * (0.6 + 0.4 * grown) - look[k]);
       n.depth = m[6] * px + m[7] * py + m[8] * pz;
@@ -357,10 +357,10 @@
     for (const n of order) {
       const square = n.image !== undefined;
       const near = square && n.here > 0.5 && n.sx > -40 && n.sx < width + 40 && n.sy > -40 && n.sy < height + 40;
-      const goal = near && (n.big > 0.1 || ((zoom > 1.35 || focus?.near.has(n)) && n.front > 0.35) || n === pointed) && photo(n) ? 1 : 0;
+      const goal = near && (n.big > 0.1 || ((zoom > 0.92 || focus?.near.has(n)) && n.front > 0.35) || n === pointed) && photo(n) ? 1 : 0;
       n.open += (goal - n.open) * (1 - Math.exp(-dt / 0.2));
       if (Math.abs(goal - n.open) > 0.02) opening = true;
-      if (square) n.size *= 0.92 + n.open * (1.3 + 0.6 * n.big);
+      if (square) n.size *= 0.92 + n.open * (1.7 + 0.4 * n.big);
       const shape = (s, x = n.sx, y = n.sy) => {
         pen.beginPath();
         square ? pen.roundRect(x - s, y - s, s * 2, s * 2, s * (0.42 - 0.2 * n.open)) : pen.arc(x, y, s, 0, 7);
@@ -396,7 +396,7 @@
       taken.push([r.left, r.top, r.right, r.bottom]);
     }
     const chosen = new Set();
-    const close = zoom > 1.6 || focus || nodes.length < 16;
+    const close = zoom > 1.25 || focus || nodes.length < 16;
     const rank = (n) => (n.kind === "tag" ? 2 + n.near.size / 1000 : n.front) + n.shown * 0.2;
     const named = pointed ? [pointed, ...pointed.near] : [...nodes].sort((a, b) => rank(b) - rank(a));
     pen.textAlign = "center";
@@ -408,7 +408,7 @@
     for (const n of named) {
       if (n.sx < -20 || n.sx > width + 20 || n.sy < -20 || n.sy > height + 20 || n.here < 0.5) continue;
       if (searching && !pointed && ((n.kind !== "tag" && !n.hit) || (touring && n === hits[now]))) continue;
-      if (n.kind !== "tag" && !pointed && (!close || (nodes.length > 15 && n.front + n.shown * 0.1 < 0.55))) continue;
+      if (n.kind !== "tag" && !pointed && (!close || (nodes.length > 15 && !focus?.near.has(n) && n.front + n.shown * 0.1 < 0.55))) continue;
       if (!n.wide) (pen.font = font(n)), (n.wide = pen.measureText(n.label).width);
       const [x, top] = place(n);
       const box = [x - n.wide / 2 - 3, top - 2, x + n.wide / 2 + 3, top + 13];
@@ -439,7 +439,7 @@
   }
 
   // --- Motion, measured in seconds, so it is alike at 30, 60 or 120 frames a second.
-  const DRIFT = 0.2; // radians a second, only while zoomed out
+  const DRIFT = 0.6; // radians a second, only while zoomed out
   const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
   const touching = new Map();
   let grip = null, frame = 0, last = 0, visible = false;
@@ -468,7 +468,7 @@
     } else {
       // A flick runs down gently into the resting drift rather than stopping first.
       const slow = ease(dt, zoomTo > 1.3 ? 0.35 : 0.9);
-      speedX += ((touring ? DRIFT * 0.5 : pointed || zoomTo > 1.3 ? 0 : DRIFT) - speedX) * slow;
+      speedX += ((touring ? 0.1 : pointed || focus || zoomTo > 1.3 ? 0 : DRIFT) - speedX) * slow;
       speedY += (0 - speedY) * slow;
       turn(speedX * dt, speedY * dt);
     }
@@ -477,7 +477,7 @@
     look = look.map((v, i) => v + (lookTo[i] - v) * k);
     const moving = Math.abs(zoomTo - zoom) > 0.002 || look.some((v, i) => Math.abs(lookTo[i] - v) > 0.02);
     draw(dt);
-    if (born < 1.2 || touring || lift > 0.01 || grip || moving || fading || opening || (zoomTo <= 1.3 && !pointed) || Math.abs(speedX) + Math.abs(speedY) > 0.01) wake();
+    if (born < 1.2 || touring || lift > 0.01 || grip || moving || fading || opening || (zoomTo <= 1.3 && !pointed && !focus) || Math.abs(speedX) + Math.abs(speedY) > 0.01) wake();
   }
   function wake() {
     if (frame || !visible || document.hidden) return;
