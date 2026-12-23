@@ -48,7 +48,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <header class="site">
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
-<nav>${nav}${admin ? `<a class="admin" href="/admin" ${named("管理")}>${icon("admin")}</a>` : ""}</nav>
+<nav>${nav}${admin ? `<a class="admin" href="/admin" ${named("設定")}${url.pathname === "/admin" ? ' aria-current="page"' : ""}>${icon("admin")}</a>` : ""}</nav>
 </header>
 <main>
 ${body}
@@ -130,10 +130,9 @@ export const loginForm = (ctx, { error, setup }) =>
 
 export const adminHome = (ctx, { drafts, saved }) =>
   page(ctx, {
-    title: "管理", noindex: true,
-    body: `<h1 class="unseen">管理</h1>${editor()}
+    title: "設定", noindex: true,
+    body: `<h1 class="unseen">設定</h1>
 ${drafts.length ? `<h2 class="heading">下書き</h2><ul class="drafts">${drafts.map((d) => `<li><a href="/admin/edit/${d.id}">${esc(d.title || excerpt(d.body, 40) || "（本文なし）")}</a> ${time(d.updated_at, ctx.env)}</li>`).join("")}</ul>` : ""}
-<h2 class="heading">設定</h2>
 <form class="settings" method="post" action="/admin/settings">
 ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>サイト名<input name="title" value="${esc(ctx.settings.title)}" maxlength="100" required></label>

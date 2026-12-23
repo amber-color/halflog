@@ -55,6 +55,7 @@ function setup(form) {
   const publish = form.querySelector("[data-kind]");
   let changed = false;
   let isRich = false;
+  let small = quick;
 
   const bar = document.createElement("div");
   bar.className = "tools";
@@ -62,7 +63,6 @@ function setup(form) {
   bar.setAttribute("aria-label", "書式");
   const buttons = new Map();
   for (const [name, label, mark, short] of TOOLS) {
-    if (quick && !short) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.title = label;
@@ -70,6 +70,7 @@ function setup(form) {
     b.innerHTML = mark;
     b.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor, and the phone keyboard
     b.addEventListener("click", () => (name === "link" ? openLink() : rich.run(name)));
+    b.dataset.short = short ? "1" : "";
     buttons.set(name, b);
     bar.append(b);
   }
@@ -91,7 +92,6 @@ function setup(form) {
 
   const place = document.createElement("div");
   place.className = "rich";
-  if (quick) place.classList.add("quick");
   area.before(bar, linkRow, place);
 
   const rich = createRich(place, {
@@ -105,7 +105,7 @@ function setup(form) {
   function refresh() {
     const quiet = new Set(["undo", "redo"]);
     for (const [name, b] of buttons) {
-      b.hidden = !isRich;
+      b.hidden = !isRich || (small && !b.dataset.short);
       b.disabled = !rich.can(name);
       if (!quiet.has(name)) b.setAttribute("aria-pressed", String(isRich && rich.active(name)));
     }
@@ -124,10 +124,14 @@ function setup(form) {
     refresh();
   }
 
-  /** The title alone decides the kind, so the address box appears only for posts. */
+  /** The title alone decides the kind, so the address box, the full toolbar and the taller page appear only for posts. */
   function kind() {
     const post = title.value.trim() !== "";
     slug.hidden = !post;
+    small = quick && !post;
+    place.classList.toggle("quick", small);
+    if (quick) area.rows = small ? 4 : 14;
+    refresh();
     if (!publish) return;
     publish.title = post ? "記事を投稿" : "つぶやく";
     publish.setAttribute("aria-label", publish.title);
