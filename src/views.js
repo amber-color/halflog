@@ -53,7 +53,7 @@ ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 ${body}
 </main>
 <footer>
-<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="検索" placeholder="検索" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"><button>検索</button></form>
+<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="検索" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"><button>検索</button></form>
 <div class="links">${socialLinks(settings.links)}<a href="/feed.xml">RSS</a></div>
 </footer>
 ${admin ? '<script src="/app.js" defer></script>' : ""}
@@ -105,11 +105,11 @@ export function editor({ post = {}, error, quick = false } = {}) {
   return `<form class="editor" method="post" action="/admin/save">
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
 ${post.id ? `<input type="hidden" name="id" value="${Number(post.id)}">` : ""}
-<textarea name="body" rows="${quick ? 3 : 14}" aria-label="本文" placeholder="いま書きたいこと" required>${esc(post.body)}</textarea>
+<textarea name="body" rows="${quick ? 3 : 14}" aria-label="本文" required>${esc(post.body)}</textarea>
 <details${!quick && (post.title || post.slug || !post.id) ? " open" : ""}>
 <summary>タイトルを付けて記事にする</summary>
 <label>タイトル<input name="title" value="${esc(post.title)}" maxlength="200"></label>
-<label>URL（英数字。空なら番号）<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="leather-wallet"></label>
+<label>URL（英数字。空なら番号）<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
 </details>
 <div class="actions">
 <label class="file">画像<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
@@ -139,7 +139,7 @@ ${drafts.length ? `<ul class="drafts">${drafts.map((d) => `<li><a href="/admin/e
 ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>サイト名<input name="title" value="${esc(ctx.settings.title)}" maxlength="100" required></label>
 <label>説明<input name="description" value="${esc(ctx.settings.description)}" maxlength="200"></label>
-<label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3" placeholder="Instagram https://www.instagram.com/...">${esc(ctx.settings.links)}</textarea></label>
+<label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3">${esc(ctx.settings.links)}</textarea></label>
 <button>保存</button>
 </form>
 <form method="post" action="/admin/logout"><button class="plain">ログアウト</button></form>`,

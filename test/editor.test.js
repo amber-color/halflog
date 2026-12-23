@@ -8,14 +8,14 @@ const typed = (text, ...marks) => toMarkdown({ type: "doc", content: [{ type: "p
 
 test("opening and saving leaves a post unchanged", () => {
   for (const s of [
-    "一行目\n二行目\n\n\n次の段落 #革 https://a.example/x_(y",
+    "一行目\n二行目\n\n\n次の段落 #日記 https://a.example/x_(y",
     "# 大\n## 小\n本文",
     "- a\n- **b** と `c`\n\n3. x\n4. y",
     "> 引用\n>\n> 続き\n本文",
     "```\n#x **y**\n\n  z\n```\n後",
     "![写真](/media/a.jpg)\n[リンク **太字**](https://a.example/?q=1)",
     "---\n終わり",
-    "C:\\Users\\lk",
+    "C:\\Users\\me",
   ]) assert.equal(trip(s), s);
 });
 test("a link inside bold looks the same after saving", () => {

@@ -83,7 +83,7 @@ function setup(form) {
   const linkRow = document.createElement("div");
   linkRow.className = "link-row";
   linkRow.hidden = true;
-  linkRow.innerHTML = '<input type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="リンク先のURL" placeholder="https://"><button type="button">決定</button><button type="button" class="plain">外す</button>';
+  linkRow.innerHTML = '<input type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="リンク先のURL"><button type="button">決定</button><button type="button" class="plain">外す</button>';
   const [address, apply, clear] = linkRow.children;
 
   const place = document.createElement("div");

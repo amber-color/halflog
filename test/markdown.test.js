@@ -18,7 +18,7 @@ test("blocks", () => {
   assert.equal(html("```\n#x <b>\n```"), "<pre><code>#x &lt;b&gt;</code></pre>");
 });
 test("hashtags", () => {
-  assert.deepEqual(render("#革 財布 #LeatherCraft、#1 と `#code` https://a.example/#frag").tags, ["革", "leathercraft"]);
+  assert.deepEqual(render("#日記 今日 #MyTag、#1 と `#code` https://a.example/#frag").tags, ["日記", "mytag"]);
 });
 test("bare URLs leave punctuation outside", () => {
   assert.match(html("見て https://a.example/b。すごい"), /href="https:\/\/a.example\/b"/);
@@ -30,6 +30,6 @@ test("excerpt and first image", () => {
   assert.equal(firstImage("なし"), null);
 });
 test("slugs", () => {
-  assert.equal(slugError("leather-wallet"), null);
-  for (const s of ["123", "admin", "a/b", "革", "-a", "a--b"]) assert.ok(slugError(s), s);
+  assert.equal(slugError("my-first-post"), null);
+  for (const s of ["123", "admin", "a/b", "日記", "-a", "a--b"]) assert.ok(slugError(s), s);
 });
