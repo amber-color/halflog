@@ -216,8 +216,10 @@
       n.shown += (goal - n.shown) * step;
       if (Math.abs(goal - n.shown) < 0.02) n.shown = goal;
       else fading = true;
+      n.name = null; // where its name can be tapped
       if (!n.shown || !n.wide) continue;
       const [x, top] = place(n);
+      if (n.shown > 0.4) n.name = [x - n.wide / 2, top, x + n.wide / 2, top + 13];
       pen.font = font(n);
       pen.globalAlpha = 0.85 * n.shown; // a rim in the background colour keeps names readable over lines
       pen.strokeStyle = color.bg;
@@ -279,7 +281,12 @@
     let best = null, least = Infinity;
     for (const n of nodes) {
       if (n.here < 0.5) continue;
-      const d = Math.hypot(n.sx - x, n.sy - y) - n.size;
+      let d = Math.hypot(n.sx - x, n.sy - y) - n.size;
+      if (n.name) {
+        const [left, top, right, bottom] = n.name;
+        const off = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+        d = Math.min(d, off ? off + 2 : -10); // right on the name beats any dot nearby
+      }
       const cost = d - n.front * 7 - (n.kind === "tag" && zoomTo < 1.5 ? 6 : 0); // nearer dots win; from afar, hashtags do
       if (d < slack && cost < least) (least = cost), (best = n);
     }

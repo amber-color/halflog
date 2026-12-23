@@ -184,9 +184,11 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .card:has(> img) { --picture: clamp(6.5rem, 32%, 11rem); min-height: 6.5rem; }
 .card:has(> img) .about { margin-right: var(--picture); }
 .card > img { position: absolute; top: 0; right: 0; width: var(--picture); height: 100%; object-fit: cover; border-radius: 0; background: var(--shade); }
+a.card:last-child { margin-bottom: .625rem; }
 .video { display: block; }
+.video .about { display: block; }
 .screen { position: relative; display: block; aspect-ratio: 16 / 9; background: #000; }
-.screen img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
 .play { position: absolute; inset: 0; display: grid; place-items: center; }
 .play svg { box-sizing: content-box; width: 1.5rem; height: 1.5rem; padding: 1rem .9rem 1rem 1.1rem; color: #fff; fill: #fff; background: rgb(0 0 0 / .65); border-radius: 50%; }
 .player { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
