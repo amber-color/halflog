@@ -25,9 +25,13 @@ function imageType(b) {
   return null;
 }
 
-async function media(request, env, key) {
+const thumbKey = (key) => `${key.slice(0, 36)}.thumb`;
+
+async function media(request, env, key, small) {
   if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(key)) return null;
-  const object = await env.MEDIA.get(key, { onlyIf: request.headers });
+  const options = { onlyIf: request.headers };
+  // Pictures uploaded before thumbnails existed fall back to the full size.
+  const object = (small && (await env.MEDIA.get(thumbKey(key), options))) || (await env.MEDIA.get(key, options));
   if (!object) return null;
   const headers = { ...HEADERS, "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", etag: object.httpEtag, "cache-control": "public, max-age=31536000, immutable" };
   return object.body ? new Response(object.body, { headers }) : new Response(null, { status: 304, headers });
@@ -36,7 +40,8 @@ async function media(request, env, key) {
 async function upload(request, env) {
   if (!env.MEDIA) return json({ error: "画像の置き場所（R2）がまだつながっていません。" }, 503);
   if (Number(request.headers.get("content-length")) > MAX_UPLOAD + 10000) return json({ error: "画像は10MBまでです。" }, 413);
-  const file = (await request.formData()).get("file");
+  const form = await request.formData();
+  const file = form.get("file");
   if (!file || typeof file === "string") return json({ error: "画像がありません。" }, 400);
   if (file.size > MAX_UPLOAD) return json({ error: "画像は10MBまでです。" }, 413);
   const data = await file.arrayBuffer();
@@ -44,6 +49,11 @@ async function upload(request, env) {
   if (!type) return json({ error: "使える画像はJPEG、PNG、WebP、GIFです。" }, 415);
   const key = `${crypto.randomUUID()}.${type[0]}`;
   await env.MEDIA.put(key, data, { httpMetadata: { contentType: type[1] } });
+  const thumb = form.get("thumb");
+  if (thumb && typeof thumb !== "string" && thumb.size < 500000) {
+    const small = await thumb.arrayBuffer();
+    if (imageType(new Uint8Array(small, 0, Math.min(12, small.byteLength)))?.[0] === "jpg") await env.MEDIA.put(thumbKey(key), small, { httpMetadata: { contentType: "image/jpeg" } });
+  }
   return json({ url: `/media/${key}` });
 }
 
@@ -130,6 +140,10 @@ async function route(ctx, request, path) {
   if (path === "/") return show({}, { before: ctx.admin && n === 1 ? view.editor({ quick: true }) : "" });
   if (path === "/posts") return show({ kind: "posts" }, { title: "記事", empty: "まだ記事がありません。" });
   if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", empty: "まだつぶやきがありません。" });
+  if (path === "/images") {
+    const found = await db.list(env.DB, { kind: "images", page: n });
+    return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));
+  }
   if (path === "/feed.xml") return send(view.feed(ctx, (await db.list(env.DB)).posts), 200, "application/rss+xml; charset=utf-8");
   if (path === "/search") {
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
@@ -159,7 +173,7 @@ export async function handle(request, env) {
   }
   if (path.length > 1 && path.endsWith("/")) path = path.replace(/\/+$/, "") || "/";
   try {
-    if (path.startsWith("/media/")) return (await media(request, env, path.slice(7))) ?? send("Not Found", 404, "text/plain");
+    if (path.startsWith("/media/")) return (await media(request, env, path.slice(7), url.searchParams.has("thumb"))) ?? send("Not Found", 404, "text/plain");
     if (!env.DB) return send("halflog: D1データベースを DB という名前でつないで、もう一度デプロイしてください。", 503, "text/plain; charset=utf-8");
     await db.ensureSchema(env.DB);
     const [settings, isAdmin] = await Promise.all([db.getSettings(env.DB), auth.isAdmin(request, env)]);

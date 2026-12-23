@@ -35,6 +35,19 @@ async function prepare(file) {
   return blob;
 }
 
+/** A small square cut from the middle, for the picture page. */
+async function thumbnail(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = Math.min(side, 480);
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff"; // JPEG has no transparency
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+  return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+}
+
 function remember(mode) {
   try {
     if (mode) localStorage.setItem(MODE, mode);
@@ -188,6 +201,8 @@ function setup(form) {
       for (const file of files) {
         const data = new FormData();
         data.append("file", await prepare(file), "image");
+        const thumb = await thumbnail(file).catch(() => null); // the picture page can manage without it
+        if (thumb) data.append("thumb", thumb, "thumb");
         const response = await fetch("/admin/upload", { method: "POST", body: data });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);

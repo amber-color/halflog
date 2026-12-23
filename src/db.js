@@ -32,7 +32,7 @@ export function ensureSchema(db) {
 }
 
 export const PAGE_SIZE = 20;
-const RESERVED = new Set(["admin", "posts", "notes", "tag", "search", "media", "feed"]);
+const RESERVED = new Set(["admin", "posts", "notes", "images", "tag", "search", "media", "feed"]);
 
 export function slugError(slug) {
   if (!slug) return null;
@@ -50,6 +50,7 @@ export async function list(db, { kind, tag, q, page = 1, status = "published" } 
   const args = [status];
   if (kind === "posts") where.push("p.title <> ''");
   if (kind === "notes") where.push("p.title = ''");
+  if (kind === "images") where.push("instr(p.body, '![') > 0");
   if (tag) {
     where.push("p.id IN (SELECT post_id FROM tags WHERE tag = ?)");
     args.push(tag);

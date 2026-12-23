@@ -139,21 +139,10 @@ export function excerpt(source, max = 120) {
   return chars.length > max ? chars.slice(0, max).join("") + "…" : text;
 }
 
-export function firstImage(source) {
-  const find = (list) => {
-    for (const n of list) {
-      if (n.type === "image") return n.src;
-      const inner = n.children && find(n.children);
-      if (inner) return inner;
-    }
-    return null;
-  };
-  for (const b of parse(source)) {
-    if (b.type === "code") continue;
-    for (const line of b.lines ?? b.items ?? [b.text ?? ""]) {
-      const src = find(parseInline(line));
-      if (src) return src;
-    }
-  }
-  return null;
+/** Every image in a post, in order, as { src, alt }. */
+export function images(source) {
+  const find = (list) => list.flatMap((n) => (n.type === "image" ? [{ src: n.src, alt: n.alt }] : n.children ? find(n.children) : []));
+  return parse(source).flatMap((b) => (b.type === "code" ? [] : (b.lines ?? b.items ?? [b.text ?? ""]).flatMap((line) => find(parseInline(line)))));
 }
+
+export const firstImage = (source) => images(source)[0]?.src ?? null;

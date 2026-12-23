@@ -11,6 +11,7 @@ Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when y
 - A visual editor with headings, bold, lists, quotes, links, code and undo. Switch to plain Markdown at any time; that is what gets saved
 - Posts and notes in one timeline, with separate lists for each
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
+- A picture page: every image as a grid of squares, each linking to its post
 - Drafts, hashtags, search, RSS and link previews
 - Image upload. Photos are resized in the browser, which also removes location data (GIFs are sent as they are)
 - Light and dark themes

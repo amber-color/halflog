@@ -1,4 +1,4 @@
-import { esc, excerpt, firstImage, render } from "./markdown.js";
+import { esc, excerpt, firstImage, images, render } from "./markdown.js";
 import { pathOf } from "./db.js";
 import { icon, named } from "./icons.js";
 
@@ -24,7 +24,7 @@ export function page(ctx, { title, body, description, image, type = "website", n
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
   const about = description ?? settings.description;
-  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"]]
+  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"]]
     .map(([href, label, mark]) => `<a href="${href}" ${named(label)}${url.pathname === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("");
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -77,15 +77,29 @@ ${image ? `<a href="${pathOf(post)}" tabindex="-1" aria-hidden="true"><img class
 <p>${esc(excerpt(post.body))}</p>${meta(ctx, post)}</article>`;
 }
 
-export function timeline(ctx, { posts, more, page: n, heading, empty = "まだ投稿がありません。" }) {
+/** Links to the pages before and after this one. */
+function pagerFor(ctx, n, more) {
   const to = (p) => {
     const u = new URL(ctx.url);
     p === 1 ? u.searchParams.delete("page") : u.searchParams.set("page", p);
     return esc(u.pathname + u.search);
   };
-  const pager = n > 1 || more
-    ? `<nav class="pager">${n > 1 ? `<a rel="prev" href="${to(n - 1)}" ${named("新しい投稿")}>${icon("newer")}</a>` : "<span></span>"}${more ? `<a rel="next" href="${to(n + 1)}" ${named("古い投稿")}>${icon("older")}</a>` : ""}</nav>` : "";
-  return `${heading ? `<h1 class="heading">${esc(heading)}</h1>` : ""}${posts.map((p) => item(ctx, p)).join("\n") || `<p class="empty">${esc(empty)}</p>`}${pager}`;
+  if (n === 1 && !more) return "";
+  return `<nav class="pager">${n > 1 ? `<a rel="prev" href="${to(n - 1)}" ${named("新しい投稿")}>${icon("newer")}</a>` : "<span></span>"}${more ? `<a rel="next" href="${to(n + 1)}" ${named("古い投稿")}>${icon("older")}</a>` : ""}</nav>`;
+}
+
+/** Every picture as a square; each one opens the post it belongs to. */
+export function gallery(ctx, { posts, more, page: n }) {
+  const cells = posts.flatMap((post) =>
+    images(post.body).map(({ src, alt }) => {
+      const small = src.startsWith("/media/") ? `${src}?thumb` : src;
+      return `<a href="${pathOf(post)}"><img src="${esc(small)}" alt="${esc(alt || post.title || excerpt(post.body, 40) || "画像")}" loading="lazy"></a>`;
+    }));
+  return `<h1 class="unseen">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
+}
+
+export function timeline(ctx, { posts, more, page: n, heading, empty = "まだ投稿がありません。" }) {
+  return `${heading ? `<h1 class="heading">${esc(heading)}</h1>` : ""}${posts.map((p) => item(ctx, p)).join("\n") || `<p class="empty">${esc(empty)}</p>`}${pagerFor(ctx, n, more)}`;
 }
 
 export function single(ctx, post) {

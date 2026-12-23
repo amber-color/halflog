@@ -126,3 +126,10 @@ main > .editor:first-child { border-bottom: 1px solid var(--line); }
 .ProseMirror-gapcursor { display: none; position: absolute; pointer-events: none; }
 .ProseMirror-gapcursor::after { content: ""; position: absolute; top: -2px; width: 20px; border-top: 1px solid var(--text); }
 .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+
+/* Pictures: squares edge to edge on a phone. */
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: -1.5rem -1.125rem 0; }
+.gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0; background: var(--shade); }
+.gallery a:focus-visible { outline-offset: -2px; }
+@media (min-width: 42.25rem) { .gallery { gap: 4px; margin: 0; } }
+@media (hover: hover) { .gallery img { transition: opacity .15s; } .gallery a:hover img { opacity: .8; } }

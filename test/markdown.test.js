@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { excerpt, firstImage, render } from "../src/markdown.js";
+import { excerpt, firstImage, images, render } from "../src/markdown.js";
 import { slugError } from "../src/db.js";
 
 const html = (s) => render(s).html;
@@ -28,6 +28,7 @@ test("excerpt and first image", () => {
   assert.equal(excerpt("## 見出し\n![x](/media/a.jpg)\n[リンク](https://a.example) **太字**"), "見出し リンク 太字");
   assert.equal(firstImage("a ![x](/media/a.jpg)"), "/media/a.jpg");
   assert.equal(firstImage("なし"), null);
+  assert.deepEqual(images("![a](/1.png)\n- **![b](/2.png)**\n```\n![c](/3.png)\n```\n`![d](/4.png)`").map((i) => i.src), ["/1.png", "/2.png"]);
 });
 test("slugs", () => {
   assert.equal(slugError("my-first-post"), null);
