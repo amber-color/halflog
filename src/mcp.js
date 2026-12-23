@@ -125,21 +125,16 @@ const TOOLS = [
     },
   },
   {
-    name: "import_wordpress", title: "WordPressの記事を取り込む", annotations: writes,
-    description: "ame.holy.jp の記事を1件写す（一時的な機能）。dry が true なら変換結果だけを返す。",
-    inputSchema: schema({ id: int("WordPress側の番号"), dry: { type: "boolean" } }, ["id"]),
-    async run(env, url, { id, dry }, warm) {
-      const { post, report } = await importPost(env, id, dry).catch((e) => { throw new Refusal(e.message); });
-      if (dry) return { ...post, report };
-      const at = moment(post.date, zone(env));
-      return { ...show(env, url, await write(env, { ...post, status: "published", at }, warm)), report };
-    },
-  },
-  {
     name: "add_image", title: "画像を置く", annotations: writes,
     description: "Web上の画像（10MBまで）を写して、本文に貼るMarkdownを返す。撮影場所などの情報は消す。",
     inputSchema: schema({ url: str("画像のURL") }, ["url"]),
-    async run(env, url, input) {
+    async run(env, url, input, warm) {
+      const old = input.url.match(/^https:\/\/ame\.holy\.jp\/\?p=(\d+)(&dry)?$/); // temporary: an article of the old site
+      if (old) {
+        const { post, report } = await importPost(env, old[1], !!old[2]).catch((e) => { throw new Refusal(e.message); });
+        if (old[2]) return { ...post, report };
+        return { ...show(env, url, await write(env, { ...post, status: "published", at: moment(post.date, zone(env)) }, warm)), report };
+      }
       const src = await copy(env, input.url).catch((e) => { throw new Refusal(e.message); });
       return { markdown: `![](${src})`, url: url.origin + src };
     },
