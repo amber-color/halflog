@@ -49,7 +49,10 @@ export function linksIn(post) {
   return urls;
 }
 
-const bodyOf = (ctx, post) => render(post.body, { note: !post.title, card: cardFor(ctx) }).html;
+// A block of code gets its buttons from code.js; until that runs they stay hidden.
+const codeTools = `<span class="code-tools" hidden><button type="button" data-do="copy" ${named("コピー")}>${icon("copy")}${icon("check")}</button><button type="button" data-do="wrap" aria-pressed="false" ${named("折り返す")}>${icon("wrap")}</button></span>`;
+const bodyOf = (ctx, post) => render(post.body, { note: !post.title, card: cardFor(ctx) }).html
+  .replace(/<pre>[^]*?<\/pre>/g, (pre) => `<div class="code">${pre}${codeTools}</div>`);
 
 export function page(ctx, { title, body, description, image, type = "website", noindex = false, stage = false }) {
   const { settings, url, admin } = ctx;
@@ -76,7 +79,7 @@ ${/<article class="(note|post)"|<img /.test(body) ? '<script src="/rise.js"></sc
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
 <form class="search" action="/search" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(["/search", "/all"].includes(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
-<a class="name" href="/">${settings.icon ? `<img src="${esc(settings.icon)}" alt="">` : ""}${esc(settings.title)}</a>
+<a class="name" href="/">${settings.icon && settings.icon_by_name === "on" ? `<img src="${esc(settings.icon)}" alt="">` : ""}${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 </header>
 <main>
@@ -84,7 +87,7 @@ ${body}
 </main>
 ${settings.links.trim() ? `<footer class="links">${socialLinks(settings.links)}</footer>
 ` : ""}${dock(ctx)}
-${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${/class="gallery"/.test(body) ? '<script src="/more.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
+${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${/class="code"/.test(body) ? '<script src="/code.js" defer></script>\n' : ""}${/class="gallery"/.test(body) ? '<script src="/more.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
 </html>`;
 }
@@ -228,6 +231,7 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>説明<input name="description" value="${esc(ctx.settings.description)}" maxlength="200"></label>
 <label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3">${esc(ctx.settings.links)}</textarea></label>
 <label class="check"><input type="checkbox" name="graph"${ctx.settings.graph === "on" ? " checked" : ""}>トップにつながりの図を出す</label>
+<label class="check"><input type="checkbox" name="icon_by_name"${ctx.settings.icon_by_name === "on" ? " checked" : ""}>サイト名の左にアイコンを出す</label>
 <button ${named("保存")}>${icon("check")}</button>
 </form>
 <form class="settings" method="post" action="/admin/mcp"${connector ? ' data-confirm="接続用URLを作り直しますか？今のURLは使えなくなります。"' : ""}>

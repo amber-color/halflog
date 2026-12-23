@@ -65,6 +65,14 @@ article > p { margin: 0 0 .25rem; }
 .body h3 { margin: 2.25rem 0 .875rem; font-size: 1.0625rem; line-height: 1.5; } .body h4, .body h5 { font-size: 1rem; }
 .body blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--soft); }
 .body pre { overflow-x: auto; padding: .875rem; background: var(--shade); border-radius: 6px; line-height: 1.6; }
+.code { display: flex; align-items: flex-start; margin: 1rem 0; background: var(--shade); border-radius: 6px; }
+.code pre { flex: 1; min-width: 0; margin: 0; }
+.code pre.wrap { white-space: pre-wrap; }
+.code-tools { display: grid; padding: .25rem; }
+.code-tools button { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; color: var(--soft); background: none; border: 0; border-radius: 6px; }
+.code-tools svg { grid-area: 1 / 1; width: 18px; height: 18px; transition: opacity .15s, scale .25s cubic-bezier(.3, 1.6, .6, 1); }
+.code-tools button[aria-pressed=true], .code-tools .done { color: var(--text); }
+.code-tools [data-do=copy]:not(.done) svg + svg, .code-tools .done svg:first-child { opacity: 0; scale: .4; }
 .body code { font: .875em ui-monospace, Menlo, monospace; }
 .body hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 .tag { color: var(--soft); text-decoration: none; }

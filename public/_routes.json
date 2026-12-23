@@ -1,1 +1,1 @@
-{ "version": 1, "include": ["/*"], "exclude": ["/style.css", "/app.js", "/graph.js", "/embed.js", "/more.js", "/rise.js", "/favicon.svg", "/licenses.txt"] }
+{ "version": 1, "include": ["/*"], "exclude": ["/style.css", "/app.js", "/graph.js", "/embed.js", "/code.js", "/more.js", "/rise.js", "/favicon.svg", "/licenses.txt"] }

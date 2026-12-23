@@ -70,7 +70,7 @@ async function find(env, id) {
 }
 
 function showSettings(url, s) {
-  return { title: s.title, description: s.description, links: s.links, map_on_top: s.graph === "on", icon: s.icon ? url.origin + s.icon : null };
+  return { title: s.title, description: s.description, links: s.links, map_on_top: s.graph === "on", icon: s.icon ? url.origin + s.icon : null, icon_by_name: s.icon_by_name === "on" };
 }
 
 /** A PNG handed over as base64, or as an address to fetch it from. */
@@ -176,13 +176,15 @@ const TOOLS = [
     inputSchema: schema({
       title: str("サイト名。100文字まで"), description: str("サイト名の下に出る説明。200文字まで。空で消す"),
       links: str("ページの下に出るリンク。1行に1つ「名前 URL」。空で消す"), map_on_top: { type: "boolean", description: "トップにつながりの図を出すか。false なら普通の一覧" },
+      icon_by_name: { type: "boolean", description: "サイト名の左にもアイコンを出すか。false ならタブとホーム画面だけ" },
     }),
-    async run(env, url, { title, description, links, map_on_top }) {
+    async run(env, url, { title, description, links, map_on_top, icon_by_name }) {
       const values = {};
       if (title !== undefined && !(values.title = title.trim().slice(0, 100))) throw new Refusal("サイト名が空です。");
       if (description !== undefined) values.description = description.trim().slice(0, 200);
       if (links !== undefined) values.links = links.trim().slice(0, 2000);
       if (map_on_top !== undefined) values.graph = map_on_top ? "on" : "off";
+      if (icon_by_name !== undefined) values.icon_by_name = icon_by_name ? "on" : "off";
       if (!Object.keys(values).length) throw new Refusal("変える項目がありません。");
       await db.setSettings(env.DB, values);
       return showSettings(url, await db.getSettings(env.DB));

@@ -217,7 +217,7 @@ export function snippet(part, cut = false) {
   return (cut && text ? "…" : "") + text;
 }
 
-export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "", graph: "on", icon: "", touch: "" };
+export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "", graph: "on", icon: "", touch: "", icon_by_name: "on" };
 
 export async function getSettings(db) {
   const { results } = await db.prepare("SELECT key, value FROM settings WHERE key NOT LIKE 'secret_%'").all();

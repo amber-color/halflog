@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const USED = {
   all: "house", map: "waypoints", play: "play", post: "file-text", note: "message-circle", gallery: "grid-3x3", calendar: "calendar", admin: "settings", search: "search", feed: "rss", edit: "pencil",
   image: "image", save: "save", hide: "eye-off", send: "arrow-up", check: "check", close: "unlink", trash: "trash-2",
-  enter: "arrow-right", leave: "log-out", plug: "plug", unplug: "unplug", copy: "copy", renew: "refresh-cw", newer: "chevron-left", older: "chevron-right",
+  enter: "arrow-right", leave: "log-out", plug: "plug", unplug: "unplug", copy: "copy", wrap: "text-wrap", renew: "refresh-cw", newer: "chevron-left", older: "chevron-right",
   heading: "heading-1", subheading: "heading-2", bold: "bold", bullets: "list", numbers: "list-ordered", quote: "text-quote",
   link: "link", code: "code", rule: "minus", undo: "undo-2", redo: "redo-2", markdown: "hash", rich: "type",
 };

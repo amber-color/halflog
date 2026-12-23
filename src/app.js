@@ -139,7 +139,7 @@ async function admin(ctx, request, path) {
     }
     if (path === "/admin/settings") {
       const get = (k, max) => String(form.get(k) ?? "").trim().slice(0, max);
-      await db.setSettings(env.DB, { title: get("title", 100) || "halflog", description: get("description", 200), links: get("links", 2000), graph: form.has("graph") ? "on" : "off" });
+      await db.setSettings(env.DB, { title: get("title", 100) || "halflog", description: get("description", 200), links: get("links", 2000), graph: form.has("graph") ? "on" : "off", icon_by_name: form.has("icon_by_name") ? "on" : "off" });
       return go("/admin?saved=1");
     }
     return null;
