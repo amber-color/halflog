@@ -14,10 +14,10 @@ for (const block of document.querySelectorAll(".code")) {
     timer = setTimeout(() => (copy.classList.remove("done"), copy.setAttribute("aria-label", "コピー")), 1600);
   });
   wrap.addEventListener("click", () => wrap.setAttribute("aria-pressed", pre.classList.toggle("wrap")));
-  // Measured against the room beside a lone copy button, so moving the buttons above the code cannot change the answer.
+  // Measured against the room beside a lone copy button, so showing the second one cannot change the answer.
   new ResizeObserver(() => {
     if (pre.classList.contains("wrap")) return;
-    const long = pre.firstChild.getBoundingClientRect().width + 76 > block.clientWidth;
+    const long = pre.firstChild.getBoundingClientRect().width + 66 > block.clientWidth;
     wrap.hidden = !long;
     block.classList.toggle("long", long);
   }).observe(block);

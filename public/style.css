@@ -1,9 +1,9 @@
 :root {
   color-scheme: light dark;
-  --bg: #fff; --text: #222; --soft: #6b6b6b; --line: #e4e4e4; --field: #fff; --shade: #f5f5f5; --accent: #222; --on-accent: #fff; --bad: #b3261e; --hit: #b45309;
+  --bg: #fff; --text: #222; --soft: #6b6b6b; --line: #e4e4e4; --field: #fff; --shade: #f5f5f5; --accent: #222; --on-accent: #fff; --bad: #b3261e; --hit: #b45309; --code: #2d2d2d; --code-text: #f0f0f0; --code-soft: #b0b0b0;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #181818; --text: #e8e8e8; --soft: #a0a0a0; --line: #383838; --field: #202020; --shade: #262626; --accent: #e8e8e8; --on-accent: #181818; --bad: #ff8a80; --hit: #fbbf24; }
+  :root { --bg: #181818; --text: #e8e8e8; --soft: #a0a0a0; --line: #383838; --field: #202020; --shade: #262626; --accent: #e8e8e8; --on-accent: #181818; --bad: #ff8a80; --hit: #fbbf24; --code: #0a0a0a; --code-text: #e8e8e8; }
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 40rem; padding: 1.5rem 1.125rem 7rem; background: var(--bg); color: var(--text); font: 1rem/1.85 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; overflow-wrap: anywhere; }
@@ -64,17 +64,19 @@ article > p { margin: 0 0 .25rem; }
 .body h2 { margin: 3rem 0 1.125rem; padding: .5625rem 1rem; font-size: 1.25rem; line-height: 1.5; background: var(--shade); border-radius: 8px; }
 .body h3 { margin: 2.25rem 0 .875rem; font-size: 1.0625rem; line-height: 1.5; } .body h4, .body h5 { font-size: 1rem; }
 .body blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--soft); }
-.body pre { overflow-x: auto; padding: .875rem; background: var(--shade); border-radius: 6px; line-height: 1.6; }
-.code { display: flex; align-items: flex-start; margin: 1rem 0; background: var(--shade); border-radius: 6px; }
-.code pre { flex: 1; min-width: 0; margin: 0; }
-.code pre.wrap { white-space: pre-wrap; }
-.code-tools { display: flex; padding: .25rem; }
-.code.long { flex-direction: column-reverse; align-items: stretch; }
-.code.long .code-tools { justify-content: flex-end; padding-bottom: 0; }
-.code.long pre { padding-top: .25rem; }
-.code-tools button { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; color: var(--soft); background: none; border: 0; border-radius: 6px; }
+.body pre { overflow-x: auto; padding: .875rem; color: var(--code-text); background: var(--code); border-radius: 6px; line-height: 1.6; }
+/* The buttons float over the corner of the code. Unfolded lines slide beneath them; folded ones go round. */
+.code { position: relative; margin: 1rem 0; }
+.code pre { margin: 0; padding-right: 3.5rem; }
+.code.long pre { padding-right: 6.25rem; }
+.code pre.wrap { white-space: pre-wrap; padding-right: .875rem; }
+.code pre.wrap::before { content: ""; float: right; width: 4.875rem; height: 1.75rem; }
+.code-tools { position: absolute; top: 0; right: 0; display: flex; padding: .3125rem .3125rem 0 .75rem; background: linear-gradient(90deg, transparent, var(--code) .75rem); border-radius: 0 6px 0 0; pointer-events: none; }
+.code-tools button { pointer-events: auto; }
+.code-tools button { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; color: var(--code-soft); background: none; border: 0; border-radius: 6px; }
 .code-tools svg { grid-area: 1 / 1; width: 18px; height: 18px; transition: opacity .15s, scale .25s cubic-bezier(.3, 1.6, .6, 1); }
-.code-tools button[aria-pressed=true], .code-tools .done { color: var(--text); }
+.code-tools button[aria-pressed=true], .code-tools .done { color: var(--code-text); }
+.code-tools :focus-visible { outline-color: var(--code-text); outline-offset: -4px; }
 .code-tools [data-do=copy]:not(.done) svg + svg, .code-tools .done svg:first-child { opacity: 0; scale: .4; }
 .body code { font: .875em ui-monospace, Menlo, monospace; }
 .body hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
