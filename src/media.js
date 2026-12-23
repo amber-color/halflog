@@ -60,17 +60,6 @@ export async function keep(env, data) {
   return key;
 }
 
-/** Copies a PDF from the web and returns its address, or null. */
-export async function copyPdf(env, url) {
-  const response = await fetch(url, { headers: { "user-agent": "halflog" } }).catch(() => null);
-  if (!response?.ok || Number(response.headers.get("content-length")) > MAX_UPLOAD) return null;
-  const data = await response.arrayBuffer();
-  if (data.byteLength > MAX_UPLOAD || new TextDecoder().decode(data.slice(0, 5)) !== "%PDF-") return null;
-  const key = `${crypto.randomUUID()}.pdf`;
-  await env.MEDIA.put(key, data, { httpMetadata: { contentType: "application/pdf" } });
-  return `/media/${key}`;
-}
-
 /** Copies a picture from the web. Throws an Error whose message can be shown. */
 export async function copy(env, url) {
   if (!env.MEDIA) throw new Error("画像の置き場所（R2）がつながっていません。");
