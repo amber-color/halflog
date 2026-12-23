@@ -4,7 +4,7 @@ import { copy, copyFile, thumbKey } from "./media.js";
 
 const SLUGS = { na695d6473cd2: "journal-auto-diary", n8db9d63df56f: "sharepoint-tree-bookmarklets", n5eca9a138fa8: "kanjioh", n906987c9cb8d: "tegalog-fileupload-plugin" };
 const attr = (s, name) => { const m = s.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`)); return m ? decodeEntities(m[1]) : null; };
-const words = (s) => decodeEntities(s).replace(/&hellip;/g, "…").replace(/[ \t\r\n]+/g, " ").replace(/[\\`*]/g, "\\$&").replace(/#(?=[\p{L}\p{N}_])/gu, "\\#");
+const words = (s) => decodeEntities(s).replace(/&hellip;/g, "…").replace(/[ \t\r\n]+/g, " ").replace(/[\\`*]/g, "\\$&").replace(/https?:\/\/\S+|#(?=[\p{L}\p{N}_])/gu, (m) => (m === "#" ? "\\#" : m));
 
 function sizes(tag) {
   const plain = attr(tag, "src").replace(/\?.*$/, "");
