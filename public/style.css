@@ -22,7 +22,7 @@ svg { display: block; flex: none; }
 .search {
   --open: 13rem; /* leaves room for a short site name beside it on a phone */
   --spring: cubic-bezier(.34, 1.4, .5, 1);
-  position: absolute; top: -.25rem; right: 0; z-index: 2; width: var(--open); height: 2.75rem; pointer-events: none;
+  position: absolute; top: -.25rem; right: 0; z-index: 2; isolation: isolate; width: var(--open); height: 2.75rem; pointer-events: none;
 }
 @supports (transition-timing-function: linear(0, 1)) {
   .search { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.6%, 1.077 25.4%, 1.061 29.2%, 1.007 37.5%, .99 43.2%, .996 60%, 1); }
@@ -32,6 +32,7 @@ svg { display: block; flex: none; }
   background: transparent; border: 2px solid var(--text); border-radius: 2rem;
   transition: width .28s ease-in, min-width .2s .2s ease, height .2s .2s ease, top .2s .2s ease, right .2s .2s ease, background .2s .2s, box-shadow .2s;
 }
+.search .lens::before { inset: -.875rem; transition: opacity .1s; }
 .lens i { position: absolute; top: -2px; right: -2px; height: calc(100% + 4px); aspect-ratio: 1; }
 .lens i::after { content: ""; position: absolute; top: 84%; left: 84%; width: .4375rem; height: 2px; margin-top: -1px; background: var(--text); border-radius: 1px; transform-origin: 0 50%; rotate: 45deg; transition: width .2s .2s ease, height .2s .2s ease; }
 .search input[type=search] { position: absolute; top: 0; right: 0; width: 2.75rem; height: 2.75rem; padding: 0; appearance: none; background: none; border: 0; border-radius: 1.375rem; opacity: 0; cursor: pointer; pointer-events: auto; }
@@ -41,6 +42,7 @@ svg { display: block; flex: none; }
     top: 0; right: .5rem; width: calc(100% - .5rem); min-width: 2.5rem; height: 2.5rem; background: var(--bg); box-shadow: -.5rem 0 .75rem .25rem var(--bg);
     transition: min-width .22s cubic-bezier(.3, 1.6, .6, 1), height .22s cubic-bezier(.3, 1.6, .6, 1), top .22s cubic-bezier(.3, 1.6, .6, 1), right .22s ease, width .9s .16s var(--spring), background .1s, box-shadow .3s .3s;
   }
+  & .lens::before { opacity: 0; }
   & i::after { width: .8125rem; height: 3px; margin-top: -1.5px; transition: width .22s ease, height .22s ease; }
   & input { right: .5rem; width: calc(100% - .5rem); height: 2.5rem; padding: 0 1.125rem; opacity: 1; cursor: text; transition: opacity .2s .3s; }
 }
@@ -169,10 +171,11 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .stage .site, .stage footer { position: fixed; z-index: 3; left: 0; right: 0; margin: 0; padding: 1.5rem max(1.125rem, env(safe-area-inset-right)) 0 max(1.125rem, env(safe-area-inset-left)); pointer-events: none; }
 .stage .site > *, .stage footer a { pointer-events: auto; }
 .stage .site p { pointer-events: none; }
-.stage .site .name, .stage .site p { text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 10px var(--bg), 0 0 10px var(--bg); }
+.stage .site .name, .stage .site p { text-shadow: 0 0 3px var(--bg), 0 0 7px var(--bg); }
 .stage .search { top: 1.25rem; right: max(.5rem, env(safe-area-inset-right)); }
 .stage footer { bottom: max(1.25rem, env(safe-area-inset-bottom)); right: auto; padding-top: 0; }
 .stage .links { margin: 0; min-height: 2.75rem; }
+.stage .links a { background: radial-gradient(closest-side, var(--bg) 50%, transparent); }
 .graph { position: fixed; inset: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .graph:active { cursor: grabbing; }
 .graph canvas { display: block; width: 100%; height: 100%; }
@@ -188,12 +191,13 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .found .count { width: fit-content; margin: 0 -.5rem 0 auto; padding: .375rem .5rem; color: var(--soft); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .row { display: flex; align-items: center; gap: .5rem; }
 
-/* Every page keeps its buttons together in the lower right corner. */
-.dock { position: fixed; right: max(.875rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 4; display: flex; padding: .1875rem; background: var(--bg); border: 1px solid var(--line); border-radius: 1.625rem; box-shadow: 0 2px 12px rgb(0 0 0 / .1); }
-.dock a { display: grid; place-items: center; width: clamp(2.375rem, 11.5vw, 2.75rem); height: 2.75rem; color: var(--soft); border-radius: 1.375rem; }
-.dock a[aria-current] { color: var(--text); background: var(--shade); }
-.dock .write, .dock .write[aria-current] { color: var(--on-accent); background: var(--accent); }
-@media (hover: hover) { .dock a:hover { color: var(--text); } .dock .write:hover { color: var(--on-accent); } }
+/* Every page keeps its buttons in a row in the lower right corner. No frame, only a soft patch that clears what lies behind. */
+.dock { position: fixed; right: max(.5rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 4; display: flex; }
+.dock a { position: relative; display: grid; place-items: center; width: clamp(2.375rem, 11.5vw, 2.75rem); height: 2.75rem; color: var(--text); border-radius: 50%; }
+.dock::before { content: ""; position: absolute; z-index: -1; inset: 0 -.25rem; background: var(--bg); border-radius: 1.5rem; box-shadow: 0 0 .5rem .375rem var(--bg); filter: blur(.25rem); pointer-events: none; }
+.lens::before { content: ""; position: absolute; z-index: -1; background: radial-gradient(closest-side, var(--bg) 50%, transparent); pointer-events: none; }
+.dock a[aria-current]:not(.write)::after { content: ""; position: absolute; bottom: .1875rem; width: .25rem; height: .25rem; background: currentColor; border-radius: 50%; }
+.dock .write { margin-left: .25rem; color: var(--on-accent); background: var(--accent); }
 
 /* Links that introduce themselves. */
 .card { position: relative; display: flex; margin: 0 0 1rem; overflow: hidden; color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; }
