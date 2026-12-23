@@ -72,7 +72,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="${esc(settings.title)}" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
-</head>
+${/<article class="(note|post)"|class="gallery"/.test(body) ? '<script src="/rise.js"></script>\n' : ""}</head>
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
 <form class="search" action="/search" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(["/search", "/all"].includes(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
