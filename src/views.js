@@ -46,6 +46,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 </head>
 <body>
 <header class="site">
+<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 <nav>${nav}${admin ? `<a class="admin" href="/admin" ${named("設定")}${url.pathname === "/admin" ? ' aria-current="page"' : ""}>${icon("admin")}</a>` : ""}</nav>
@@ -54,7 +55,6 @@ ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 ${body}
 </main>
 <footer>
-<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="検索" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"><button ${named("検索")}>${icon("search")}</button></form>
 <div class="links">${socialLinks(settings.links)}<a href="/feed.xml" ${named("RSS")}>${icon("feed")}</a></div>
 </footer>
 ${admin ? '<script src="/app.js" defer></script>' : ""}
