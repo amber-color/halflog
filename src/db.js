@@ -1,4 +1,4 @@
-import { render } from "./markdown.js";
+import { excerpt, render } from "./markdown.js";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS posts (
@@ -122,7 +122,51 @@ export async function save(db, { id, title, slug, body, status }) {
 export const remove = (db, id) =>
   db.batch(["DELETE FROM tags WHERE post_id = ?", "DELETE FROM old_slugs WHERE post_id = ?", "DELETE FROM posts WHERE id = ?"].map((s) => db.prepare(s).bind(id)));
 
-export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "" };
+const GRAPH_POSTS = 300;
+
+/** Posts and their tags as dots; links between posts, shared tags and the order of writing as lines. */
+export async function graph(db, origin) {
+  const [posts, tags, old] = await db.batch([
+    db.prepare("SELECT id, title, slug, body FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?").bind(GRAPH_POSTS),
+    db.prepare(`SELECT t.post_id, t.tag FROM tags t JOIN (SELECT id FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?) p ON p.id = t.post_id`).bind(GRAPH_POSTS),
+    db.prepare("SELECT slug, post_id FROM old_slugs"),
+  ]);
+  const nodes = [];
+  const edges = [];
+  const index = new Map(); // post id, and every address it answers to, to its dot
+  for (const p of posts.results) {
+    index.set(p.id, nodes.length).set(String(p.id), nodes.length);
+    if (p.slug) index.set(p.slug, nodes.length);
+    const label = excerpt(p.title || p.body.slice(0, 200).replace(/#[\p{L}\p{N}_ー]+/gu, ""), 14) || "画像";
+    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p) });
+    if (nodes.length > 1) edges.push([nodes.length - 2, nodes.length - 1, "time"]);
+  }
+  for (const o of old.results) if (index.has(o.post_id) && !index.has(o.slug)) index.set(o.slug, index.get(o.post_id));
+
+  const joined = new Set();
+  const address = new RegExp(`(?:\\]\\(|${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})/([a-z0-9-]+)(?![\\w/.-])`, "g");
+  for (const p of posts.results) {
+    const from = index.get(p.id);
+    for (const [, name] of p.body.matchAll(address)) {
+      const to = index.get(name);
+      const key = [Math.min(from, to), Math.max(from, to)].join();
+      if (to === undefined || to === from || joined.has(key)) continue;
+      joined.add(key);
+      edges.push([from, to, "link"]);
+    }
+  }
+  const hubs = new Map();
+  for (const { post_id, tag } of tags.results) {
+    if (!hubs.has(tag)) {
+      hubs.set(tag, nodes.length);
+      nodes.push({ kind: "tag", label: `#${tag}`, url: `/tag/${encodeURIComponent(tag)}` });
+    }
+    edges.push([index.get(post_id), hubs.get(tag), "tag"]);
+  }
+  return { nodes, edges };
+}
+
+export const DEFAULT_SETTINGS = { title: "halflog", description: "", links: "", graph: "on" };
 
 export async function getSettings(db) {
   const { results } = await db.prepare("SELECT key, value FROM settings").all();

@@ -108,7 +108,7 @@ async function admin(ctx, request, path) {
     }
     if (path === "/admin/settings") {
       const get = (k, max) => String(form.get(k) ?? "").trim().slice(0, max);
-      await db.setSettings(env.DB, { title: get("title", 100) || "halflog", description: get("description", 200), links: get("links", 2000) });
+      await db.setSettings(env.DB, { title: get("title", 100) || "halflog", description: get("description", 200), links: get("links", 2000), graph: form.has("graph") ? "on" : "off" });
       return go("/admin?saved=1");
     }
     return null;
@@ -155,7 +155,10 @@ async function route(ctx, request, path) {
     const { before = "", title, ...rest } = extra;
     return send(view.page(ctx, { title, body: before + view.timeline(ctx, { ...found, page: n, ...rest }) }));
   };
-  if (path === "/") return show({}, { before: ctx.admin && n === 1 ? view.editor({ quick: true }) : "" });
+  if (path === "/") {
+    const first = n === 1;
+    return show({}, { before: (first && ctx.settings.graph === "on" ? view.graph() : "") + (first && ctx.admin ? view.editor({ quick: true }) : "") });
+  }
   if (path === "/posts") return show({ kind: "posts" }, { title: "記事", empty: "まだ記事がありません。" });
   if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", empty: "まだつぶやきがありません。" });
   if (path === "/images") {
@@ -163,6 +166,7 @@ async function route(ctx, request, path) {
     return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));
   }
   if (path === "/calendar") return showCalendar(ctx);
+  if (path === "/graph.json") return json(await db.graph(env.DB, url.origin));
   if (path === "/feed.xml") return send(view.feed(ctx, (await db.list(env.DB)).posts), 200, "application/rss+xml; charset=utf-8");
   if (path === "/search") {
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);

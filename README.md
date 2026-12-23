@@ -12,6 +12,7 @@ Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when y
 - Posts and notes in one timeline, with separate lists for each
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
 - A picture page: every image as a grid of squares, each linking to its post
+- A 3D network of posts on the home page. Posts are joined by links to each other, shared hashtags and the order of writing. It can be turned off in the settings
 - A calendar of each month, with photos on the days that have them
 - Drafts, hashtags, search, RSS and link previews
 - Image upload. Photos are resized in the browser, which also removes location data (GIFs are sent as they are)

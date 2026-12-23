@@ -92,6 +92,9 @@ export function gallery(ctx, { posts, more, page: n }) {
   return `<h1 class="unseen">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
 }
 
+/** Filled in by graph.js. The same posts follow as ordinary links, so nothing depends on it. */
+export const graph = () => '<div class="graph"><canvas role="img" aria-label="投稿のつながり"></canvas></div><script src="/graph.js" defer></script>';
+
 const thumb = (src) => (src.startsWith("/media/") ? `${src}?thumb` : src);
 
 /** A month of squares: a photo where there is one, a dot where there are only words. The posts are listed below. */
@@ -182,6 +185,7 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>サイト名<input name="title" value="${esc(ctx.settings.title)}" maxlength="100" required></label>
 <label>説明<input name="description" value="${esc(ctx.settings.description)}" maxlength="200"></label>
 <label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3">${esc(ctx.settings.links)}</textarea></label>
+<label class="check"><input type="checkbox" name="graph"${ctx.settings.graph === "on" ? " checked" : ""}>トップにつながりの図を出す</label>
 <button ${named("保存")}>${icon("check")}</button>
 </form>
 <form method="post" action="/admin/logout"><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
