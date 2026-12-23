@@ -136,11 +136,14 @@ main > .editor { border-bottom: 1px solid var(--line); }
 
 /* Editor. Everything here is added by app.js. */
 [hidden] { display: none !important; }
-.tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; padding: .25rem; background: var(--field); border: solid var(--line); border-width: 1px 0; }
-.tools button { display: grid; place-items: center; min-width: 2.75rem; padding: 0 .5rem; color: var(--text); background: none; border-color: transparent; }
+.tools { position: sticky; top: 0; z-index: 1; display: flex; padding: .25rem 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--field); border: solid var(--line); border-width: 1px 0; }
+.tools::-webkit-scrollbar { display: none; }
+.tools button { flex: none; display: grid; place-items: center; width: 2.5rem; min-width: 0; padding: 0; color: var(--text); background: none; border-color: transparent; }
 .tools button[aria-pressed=true] { background: var(--shade); border-color: var(--line); }
 .tools button:disabled { opacity: .3; cursor: default; }
-.tools .swap { margin-left: auto; color: var(--soft); }
+/* One line that slides sideways; the switch to Markdown stays put at the end. */
+.tools .swap { position: sticky; right: 0; margin-left: auto; color: var(--soft); background: var(--field); border-radius: 0; box-shadow: -.5rem 0 .5rem var(--field); }
+.tools :focus-visible { outline-offset: -3px; }
 .link-row { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid var(--line); }
 .link-row input { flex: 1; min-width: 0; }
 .paper .tools ~ textarea { border-top: 0; }
