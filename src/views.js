@@ -84,7 +84,7 @@ ${body}
 </main>
 ${settings.links.trim() ? `<footer class="links">${socialLinks(settings.links)}</footer>
 ` : ""}${dock(ctx)}
-${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
+${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${/class="gallery"/.test(body) ? '<script src="/more.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
 </html>`;
 }

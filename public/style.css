@@ -136,6 +136,7 @@ main > .editor { border-bottom: 1px solid var(--line); }
 /* Pictures: squares edge to edge on a phone. */
 .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 -1.125rem; }
 .gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0; background: var(--shade); }
+.gallery ~ .pager.waiting { visibility: hidden; }
 .gallery a:focus-visible { outline-offset: -2px; }
 @media (min-width: 42.25rem) { .gallery { gap: 4px; margin: 0; } }
 @media (hover: hover) { .gallery img { transition: opacity .15s; } .gallery a:hover img { opacity: .8; } }

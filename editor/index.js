@@ -216,8 +216,11 @@ for (const button of document.querySelectorAll("[data-copy]"))
   });
 
 // Pictures that came in without a small version get one the next time their owner looks at them.
-(async () => {
+const shrunk = new Set();
+async function shrink() {
   for (const { src } of document.querySelectorAll(".gallery img[src*='?thumb']")) {
+    if (shrunk.has(src)) continue;
+    shrunk.add(src);
     const response = await fetch(src, { cache: "no-store" });
     if (!response.ok || !response.headers.has("x-no-thumb")) continue;
     const thumb = await thumbnail(await response.blob()).catch(() => null);
@@ -227,4 +230,6 @@ for (const button of document.querySelectorAll("[data-copy]"))
     data.set("thumb", thumb, "thumb");
     await fetch("/admin/thumb", { method: "POST", body: data });
   }
-})().catch(() => {});
+}
+shrink().catch(() => {});
+document.addEventListener("morepictures", () => shrink().catch(() => {}));
