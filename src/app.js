@@ -75,7 +75,7 @@ async function savePost(ctx, form) {
     throw e;
   }
   if (!post) return retry("元の投稿が見つかりません。削除されたかもしれません。");
-  return go(post.status === "draft" ? `/admin/edit/${post.id}` : post.title ? db.pathOf(post) : "/");
+  return go(post.status === "draft" ? `/admin/edit/${post.id}` : post.title ? db.pathOf(post) : ctx.settings.graph === "on" ? "/notes" : "/");
 }
 
 async function admin(ctx, request, path) {
@@ -152,15 +152,14 @@ async function route(ctx, request, path) {
   const n = Math.min(Math.max(parseInt(url.searchParams.get("page"), 10) || 1, 1), 5000);
   const show = async (options, extra = {}) => {
     const found = await db.list(env.DB, { ...options, page: n });
-    const { before = "", title, ...rest } = extra;
-    return send(view.page(ctx, { title, body: before + view.timeline(ctx, { ...found, page: n, ...rest }) }));
+    const { title, ...rest } = extra;
+    return send(view.page(ctx, { title, body: view.timeline(ctx, { ...found, page: n, ...rest }) }));
   };
-  if (path === "/") {
-    const first = n === 1;
-    return show({}, { before: (first && ctx.settings.graph === "on" ? view.graph() : "") + (first && ctx.admin ? view.editor({ quick: true }) : "") });
-  }
-  if (path === "/posts") return show({ kind: "posts" }, { title: "記事", empty: "まだ記事がありません。" });
-  if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", empty: "まだつぶやきがありません。" });
+  if (path === "/" && ctx.settings.graph === "on") return send(view.home(ctx));
+  if (path === "/" || path === "/all") return show({});
+  if (path === "/new") return ctx.admin ? send(view.newPage(ctx)) : go("/admin");
+  if (path === "/posts") return show({ kind: "posts" }, { title: "記事", heading: "記事", empty: "まだ記事がありません。" });
+  if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", heading: "つぶやき", empty: "まだつぶやきがありません。" });
   if (path === "/images") {
     const found = await db.list(env.DB, { kind: "images", page: n });
     return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));

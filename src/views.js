@@ -15,12 +15,18 @@ function socialLinks(text) {
     .map((m) => `<a href="${esc(m[2])}" rel="me noopener">${esc(m[1])}</a>`).join("");
 }
 
-export function page(ctx, { title, body, description, image, type = "website", noindex = false }) {
+const places = (admin) => [["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"], ["/calendar", "カレンダー", "calendar"], ...(admin ? [["/admin", "設定", "admin"]] : [])];
+
+export function page(ctx, { title, body, description, image, type = "website", noindex = false, stage = false }) {
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
   const about = description ?? settings.description;
-  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"], ["/calendar", "カレンダー", "calendar"]]
-    .map(([href, label, mark]) => `<a href="${href}" ${named(label)}${url.pathname === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("");
+  const mapped = settings.graph === "on";
+  const here = url.pathname;
+  // With the map as the front page there are no tabs: its icons lead everywhere, and one button leads back to it.
+  const nav = mapped ? "" : `<nav>${[["/", "すべて", "all"], ...places(admin)].map(([href, label, mark]) => `<a${href === "/admin" ? ' class="admin"' : ""} href="${href}" ${named(label)}${here === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("")}</nav>`;
+  const back = mapped && !stage ? `<a class="back" href="/" ${named("トップ")}>${icon("map")}</a>` : "";
+  const write = admin && !/^\/(new|admin.*)$/.test(here) ? `<a class="write" href="/new" ${named("書く")}>${icon("edit")}</a>` : "";
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -39,12 +45,12 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="alternate" type="application/rss+xml" title="${esc(settings.title)}" href="/feed.xml">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body${stage ? ' class="stage"' : ""}>
 <header class="site">
-<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
+${back}<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
-<nav>${nav}${admin ? `<a class="admin" href="/admin" ${named("設定")}${url.pathname === "/admin" ? ' aria-current="page"' : ""}>${icon("admin")}</a>` : ""}</nav>
+${nav}
 </header>
 <main>
 ${body}
@@ -52,6 +58,7 @@ ${body}
 <footer>
 <div class="links">${socialLinks(settings.links)}<a href="/feed.xml" ${named("RSS")}>${icon("feed")}</a></div>
 </footer>
+${write}
 ${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
 </html>`;
@@ -89,11 +96,19 @@ export function gallery(ctx, { posts, more, page: n }) {
     images(post.body).map(({ src, alt }) => {
       return `<a href="${pathOf(post)}"><img src="${esc(thumb(src))}" alt="${esc(alt || post.title || excerpt(post.body, 40) || "画像")}" loading="lazy"></a>`;
     }));
-  return `<h1 class="unseen">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
+  return `<h1 class="heading">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
 }
 
-/** Filled in by graph.js. The same posts follow as ordinary links, so nothing depends on it. */
-export const graph = () => '<div class="graph"><canvas role="img" aria-label="投稿のつながり"></canvas></div><script src="/graph.js" defer></script>';
+/** The front page: the map fills the screen and the icons circle it. Before (or without) graph.js they wait in a row. */
+export const home = (ctx) =>
+  page(ctx, {
+    stage: true,
+    body: `<h1 class="unseen">${esc(ctx.settings.title)}</h1>
+<div class="graph"><canvas aria-hidden="true"></canvas>
+<nav class="ring">${places(ctx.admin).map(([href, label, mark]) => `<a href="${href}" draggable="false" ${named(label)}>${icon(mark)}</a>`).join("")}</nav></div>
+<noscript><p><a href="/all">すべての投稿</a></p></noscript>
+<script src="/graph.js" defer></script>`,
+  });
 
 const thumb = (src) => (src.startsWith("/media/") ? `${src}?thumb` : src);
 
@@ -194,6 +209,8 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 </form>
 <form method="post" action="/admin/logout"><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
   });
+
+export const newPage = (ctx) => page(ctx, { title: "書く", noindex: true, body: `<h1 class="unseen">書く</h1>${editor({ quick: true })}` });
 
 export const editPage = (ctx, { post, error }) =>
   page(ctx, {

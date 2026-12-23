@@ -12,7 +12,7 @@ Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when y
 - Posts and notes in one timeline, with separate lists for each
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
 - A picture page: every image as a grid of squares, each linking to its post
-- A 3D map of posts on the home page: posts gather around the hashtag they share, and links between posts join them. Drag to turn, pinch to zoom, tap a hashtag to go closer. It can be turned off in the settings
+- The front page is a 3D map of posts that fills the screen: posts gather around the hashtag they share, links between posts join them, and icons for each section circle around it. Drag to turn, pinch to zoom, tap a hashtag to go closer. Turn it off in the settings for an ordinary timeline with tabs
 - A connector for Claude: ask it to post, edit or search for you. Create the address in the settings and add it to Claude as a custom connector without sign-in. Anyone who has the address can post, so treat it like a password; the settings can replace it or switch it off
 - A calendar of each month, with photos on the days that have them
 - Drafts, hashtags, search, RSS and link previews

@@ -32,7 +32,7 @@ export function ensureSchema(db) {
 }
 
 export const PAGE_SIZE = 20;
-const RESERVED = new Set(["admin", "posts", "notes", "images", "calendar", "mcp", "tag", "search", "media", "feed"]);
+const RESERVED = new Set(["admin", "posts", "notes", "images", "calendar", "mcp", "all", "new", "tag", "search", "media", "feed"]);
 
 export function slugError(slug) {
   if (!slug) return null;
@@ -128,10 +128,7 @@ export const remove = (db, id) =>
 
 const GRAPH_POSTS = 300;
 
-/**
- * Posts as dots, gathered into separate groups. Each post lives with the rarest hashtag it shares with others,
- * so broad tags do not pull everything into one lump. Its other tags come along as "also" lines.
- */
+/** Posts and the hashtags they share as dots. A post is tied to every hashtag it shares with another, so it can bridge several. */
 export async function graph(db, origin) {
   const [posts, tags, old] = await db.batch([
     db.prepare("SELECT id, title, slug, body FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?").bind(GRAPH_POSTS),
@@ -145,35 +142,27 @@ export async function graph(db, origin) {
     index.set(p.id, nodes.length).set(String(p.id), nodes.length);
     if (p.slug) index.set(p.slug, nodes.length);
     const label = excerpt(p.title || p.body.slice(0, 200).replace(/#[\p{L}\p{N}_ー]+/gu, ""), 14) || "画像";
-    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p), group: -1 });
+    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p) });
   }
   for (const o of old.results) if (index.has(o.post_id) && !index.has(o.slug)) index.set(o.slug, index.get(o.post_id));
 
   const uses = new Map();
-  const own = new Map();
-  for (const { post_id, tag } of tags.results) {
-    uses.set(tag, (uses.get(tag) ?? 0) + 1);
-    own.set(post_id, [...(own.get(post_id) ?? []), tag]);
-  }
+  for (const { tag } of tags.results) uses.set(tag, (uses.get(tag) ?? 0) + 1);
   const hubs = new Map();
-  const hub = (tag) => {
+  const tied = new Set();
+  for (const { post_id, tag } of tags.results) {
+    if (uses.get(tag) < 2) continue;
     if (!hubs.has(tag)) {
       hubs.set(tag, nodes.length);
-      nodes.push({ kind: "tag", label: `#${tag}`, url: `/tag/${encodeURIComponent(tag)}`, group: nodes.length });
+      nodes.push({ kind: "tag", label: `#${tag}`, url: `/tag/${encodeURIComponent(tag)}` });
     }
-    return hubs.get(tag);
-  };
-  const shared = [...own].map(([id, list]) => [index.get(id), list.filter((t) => uses.get(t) > 1).sort((a, b) => uses.get(a) - uses.get(b))]);
-  for (const [dot, [home]] of shared)
-    if (home) {
-      nodes[dot].group = hub(home);
-      edges.push([dot, hub(home), "home"]);
-    }
-  for (const [dot, [, ...others]] of shared) for (const tag of others) if (hubs.has(tag)) edges.push([dot, hubs.get(tag), "also"]);
+    edges.push([index.get(post_id), hubs.get(tag), "tag"]);
+    tied.add(index.get(post_id));
+  }
   // Posts without a shared tag hold on to each other in the order they were written.
   let before = -1;
   posts.results.forEach((_, dot) => {
-    if (nodes[dot].group >= 0) return;
+    if (tied.has(dot)) return;
     if (before >= 0) edges.push([before, dot, "time"]);
     before = dot;
   });
