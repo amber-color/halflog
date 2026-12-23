@@ -60,6 +60,19 @@ export async function keep(env, data) {
   return key;
 }
 
+/** Copies a PDF or ZIP from the web, to be downloaded under its own name. Returns its address, or null. */
+export async function copyFile(env, url, name) {
+  const response = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; halflog)" } }).catch(() => null);
+  if (!response?.ok) return null;
+  const data = await response.arrayBuffer();
+  const start = new TextDecoder("latin1").decode(data.slice(0, 4));
+  const type = start === "%PDF" ? ["pdf", "application/pdf"] : start === "PK\x03\x04" ? ["zip", "application/zip"] : null;
+  if (!type || data.byteLength > MAX_UPLOAD) return null;
+  const key = `${crypto.randomUUID()}.${type[0]}`;
+  await env.MEDIA.put(key, data, { httpMetadata: { contentType: type[1], contentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(name)}` } });
+  return `/media/${key}`;
+}
+
 /** Copies a picture from the web. Throws an Error whose message can be shown. */
 export async function copy(env, url) {
   if (!env.MEDIA) throw new Error("画像の置き場所（R2）がつながっていません。");

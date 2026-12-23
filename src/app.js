@@ -20,13 +20,14 @@ const json = (data, status = 200) => send(JSON.stringify(data), status, "applica
 const go = (to, status = 303, extra = {}) => new Response(null, { status, headers: { ...HEADERS, location: to, ...extra } });
 
 async function media(request, env, key, small) {
-  if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp|pdf)$/.test(key)) return null;
+  if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp|pdf|zip)$/.test(key)) return null;
   const options = { onlyIf: request.headers };
   // Pictures uploaded before thumbnails existed fall back to the full size.
   const thumb = small && (await env.MEDIA.get(thumbKey(key), options));
   const object = thumb || (await env.MEDIA.get(key, options));
   if (!object) return null;
   const headers = { ...HEADERS, "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", etag: object.httpEtag, "cache-control": "public, max-age=31536000, immutable" };
+  if (object.httpMetadata?.contentDisposition) headers["content-disposition"] = object.httpMetadata.contentDisposition;
   if (small && !thumb) Object.assign(headers, { "cache-control": "public, max-age=300", "x-no-thumb": "1" });
   return object.body ? new Response(object.body, { headers }) : new Response(null, { status: 304, headers });
 }
