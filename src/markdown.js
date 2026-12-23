@@ -4,6 +4,14 @@
 export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+export const decodeEntities = (s) =>
+  s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, dec, hex, name) => {
+    if (name) return NAMED[name.toLowerCase()] ?? all;
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+
 const ESCAPABLE = "[\\\\`*\\[\\]#>.\\-]";
 const TAG = "[\\p{L}\\p{N}_ー]*\\p{L}[\\p{L}\\p{N}_ー]*";
 export const BARE_URL = "https?:\\/\\/[^\\s<>\"'`、。」』）】]+";
@@ -84,7 +92,13 @@ function link(href, html) {
   return `<a href="${esc(href)}"${/^https?:/i.test(href) ? ' rel="noopener"' : ""}>${html}</a>`;
 }
 
-export function render(source) {
+const web = (n) => (n.type === "url" ? n.text : n.type === "link" && /^https?:/i.test(n.href) ? n.href : null);
+
+/**
+ * `card(url)` may return HTML that presents a link. A line holding nothing but a link (hashtags aside) gets one below it,
+ * or in its place when it is a bare address. A note without such a line gets one for its first link, at the end.
+ */
+export function render(source, { card = null, note = false } = {}) {
   const tags = new Set();
   const nodes = (list) => list.map((n) => {
     if (n.type === "code") return `<code>${esc(n.text)}</code>`;
@@ -100,6 +114,13 @@ export function render(source) {
     return esc(n.text);
   }).join("");
   const inline = (text) => nodes(parseInline(text));
+  let shown = 0;
+  let first = null;
+  const present = (url) => {
+    const html = card?.(url);
+    if (html) shown++;
+    return html;
+  };
   const out = [];
   let para = [];
   const flush = () => {
@@ -108,7 +129,21 @@ export function render(source) {
   };
   for (const b of parse(source)) {
     if (b.type === "line") {
-      para.push(inline(b.text));
+      const list = parseInline(b.text);
+      if (card) {
+        const links = list.flatMap((n) => (n.type === "strong" ? n.children : [n])).filter(web);
+        first ??= links[0] ? web(links[0]) : null;
+        const alone = links.length === 1 && list.every((n) => n === links[0] || n.type === "tag" || (n.type === "text" && !n.text.trim()));
+        const html = alone && present(web(links[0]));
+        if (html) {
+          const rest = links[0].type === "url" ? list.filter((n) => n !== links[0]) : list;
+          if (rest.some((n) => n.type !== "text")) para.push(nodes(rest).trim());
+          flush();
+          out.push(html);
+          continue;
+        }
+      }
+      para.push(nodes(list));
       continue;
     }
     flush();
@@ -124,6 +159,7 @@ export function render(source) {
     }
   }
   flush();
+  if (note && first && !shown) out.push(present(first) || "");
   return { html: out.join("\n"), tags: [...tags] };
 }
 

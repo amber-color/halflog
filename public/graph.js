@@ -1,10 +1,8 @@
 // The posts as groups of dots in space. One finger turns it, two zoom and move it.
-// The icons circle around it.
 // Tap a post to open it; tap a hashtag to go closer, and again to open its page. Plain canvas, no library.
 (async () => {
   const stage = document.querySelector(".graph");
   const canvas = stage?.querySelector("canvas");
-  const ring = stage?.querySelector(".ring");
   const response = canvas && (await fetch("/graph.json").catch(() => null));
   if (!response?.ok) return;
   const data = await response.json();
@@ -107,18 +105,16 @@
   const MOST = Math.max(3, reach / 9);
   let zoom = 1, zoomTo = 1, look = [0, 0, 0], lookTo = [0, 0, 0], born = 0;
   let width = 0, height = 0, base = 1, color = {};
-  let midX = 0, midY = 0, wideX = 0, wideY = 0; // the middle of the free space, and the size of the ring
+  let midX = 0, midY = 0; // the middle of the free space
   function measure() {
     const box = canvas.getBoundingClientRect();
     const ratio = Math.min(devicePixelRatio || 1, 2);
     width = box.width; height = box.height;
     const top = document.querySelector("header.site").getBoundingClientRect().bottom;
     midX = width / 2;
-    midY = (top + height - 24) / 2;
-    wideY = Math.max((height - 24 - top) / 2 - 30, 60);
-    wideX = Math.min(width / 2 - 34, wideY * 1.7);
-    wideY = Math.min(wideY, wideX * 1.6);
-    base = Math.min(wideX, wideY) / reach;
+    const bottom = document.querySelector(".dock").getBoundingClientRect().top;
+    midY = (top + bottom) / 2;
+    base = (Math.min(width - 24, bottom - top) / 2 / reach) * 1.08;
     canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
     pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     const css = getComputedStyle(document.documentElement);
@@ -233,29 +229,11 @@
     pen.globalAlpha = 1;
   }
 
-  // --- The ring of icons. The lower half passes in front, the upper half behind.
-  const stars = [...ring.children];
-  ring.classList.add("live");
-  let along = 0.35;
-  function orbit() {
-    const near = clamp((1.9 - zoom) / 0.6, 0, 1); // out of the way when looking closely
-    ring.classList.toggle("away", near < 0.5);
-    stars.forEach((a, i) => {
-      const angle = along + (i / stars.length) * 2 * Math.PI;
-      const front = (Math.sin(angle) + 1) / 2;
-      const out = 1 + (1 - near) * 0.4;
-      a.style.transform = `translate(${midX + Math.cos(angle) * wideX * out}px, ${midY + Math.sin(angle) * wideY * out}px) scale(${0.78 + 0.32 * front})`;
-      a.style.opacity = (0.7 + 0.3 * front) * near;
-      a.style.zIndex = Math.round(front * 10);
-    });
-  }
-
   // --- Motion, measured in seconds, so it is alike at 30, 60 or 120 frames a second.
   const DRIFT = 0.2; // radians a second, only while zoomed out
   const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
   const touching = new Map();
   let grip = null, frame = 0, last = 0, visible = false;
-  let held = false; // an icon is under the mouse or has the keyboard: wait for it
   let owedX = 0, owedY = 0; // how far the finger is ahead of the figure
   let speedX = 0, speedY = 0;
   function tick(now) {
@@ -269,25 +247,22 @@
       const x = owedX * k, y = owedY * k;
       owedX -= x; owedY -= y;
       turn(x, y);
-      along -= x;
       const blend = ease(dt, 0.07);
       speedX += (x / dt - speedX) * blend;
       speedY += (y / dt - speedY) * blend;
     } else {
       // A flick runs down gently into the resting drift rather than stopping first.
       const slow = ease(dt, zoomTo > 1.3 ? 0.35 : 0.9);
-      speedX += ((pointed || held || zoomTo > 1.3 ? 0 : DRIFT) - speedX) * slow;
+      speedX += ((pointed || zoomTo > 1.3 ? 0 : DRIFT) - speedX) * slow;
       speedY += (0 - speedY) * slow;
       turn(speedX * dt, speedY * dt);
-      along -= speedX * dt;
     }
     const k = still.matches ? 1 : ease(dt, touching.size > 1 ? 0.04 : 0.16);
     zoom += (zoomTo - zoom) * k;
     look = look.map((v, i) => v + (lookTo[i] - v) * k);
     const moving = Math.abs(zoomTo - zoom) > 0.002 || look.some((v, i) => Math.abs(lookTo[i] - v) > 0.02);
     draw(dt);
-    orbit();
-    if (born < 1.2 || grip || moving || fading || (zoomTo <= 1.3 && !pointed && !held) || Math.abs(speedX) + Math.abs(speedY) > 0.01) wake();
+    if (born < 1.2 || grip || moving || fading || (zoomTo <= 1.3 && !pointed) || Math.abs(speedX) + Math.abs(speedY) > 0.01) wake();
   }
   function wake() {
     if (frame || !visible || document.hidden) return;
@@ -321,22 +296,20 @@
     return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, gap: Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 20) };
   };
   let pinch = null;
-  let swiped = false;
   function hold(e, moved) {
     grip = { x: e.clientX, y: e.clientY, moved };
     owedX = owedY = speedX = speedY = 0;
   }
   stage.addEventListener("pointerdown", (e) => {
     if (e.button || touching.size > 1) return;
-    // An icon keeps its own press, so that it still works as a link.
-    if (!e.target.closest("a")) stage.setPointerCapture(e.pointerId);
+    stage.setPointerCapture(e.pointerId);
     touching.set(e.pointerId, at(e));
     if (touching.size === 2) (grip = null), (pinch = pair()), (speedX = speedY = 0);
     else hold(e, 0);
     wake();
   });
   stage.addEventListener("pointermove", (e) => {
-    if (!touching.has(e.pointerId)) return e.pointerType === "mouse" && point(e.target.closest("a") ? null : find(at(e), 8));
+    if (!touching.has(e.pointerId)) return e.pointerType === "mouse" && point(find(at(e), 8));
     touching.set(e.pointerId, at(e));
     if (pinch) {
       const now = pair();
@@ -370,8 +343,7 @@
     grip = null;
     speedX = clamp(speedX, -7, 7);
     speedY = clamp(speedY, -7, 7);
-    swiped = moved > 8;
-    if (e.type === "pointerup" && !swiped && !e.target.closest("a")) {
+    if (e.type === "pointerup" && moved <= 8) {
       speedX = speedY = 0;
       const n = find(at(e), e.pointerType === "mouse" ? 8 : 20);
       if (!n) goTo(null);
@@ -386,9 +358,6 @@
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);
   stage.addEventListener("pointerleave", () => !touching.size && point(null));
-  ring.addEventListener("click", (e) => swiped && e.preventDefault()); // a drag that began on an icon is not a tap
-  const watch = () => ((held = !!ring.querySelector("a:hover, a:focus-visible") && !touching.size), wake());
-  for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) ring.addEventListener(type, () => queueMicrotask(watch));
   // The wheel zooms; pinching a trackpad arrives as a wheel with Ctrl, or as Safari's own gestures.
   stage.addEventListener("wheel", (e) => {
     e.preventDefault();

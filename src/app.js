@@ -1,12 +1,13 @@
 import * as auth from "./auth.js";
 import { daysIn, local, monthKey, startOfDay, zone } from "./dates.js";
+import { known, lookUp } from "./cards.js";
 import * as db from "./db.js";
 import { imageType, keep, MAX_UPLOAD, thumbKey } from "./media.js";
 import { handleMcp, mcpKey } from "./mcp.js";
 import * as view from "./views.js";
 
 const HEADERS = {
-  "content-security-policy": "default-src 'self'; img-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; img-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
 };
@@ -50,6 +51,23 @@ async function upload(request, env) {
   return json({ url: `/media/${key}` });
 }
 
+/** Gives the view the previews its links need. New ones are fetched meanwhile, for the next visit. */
+async function withCards(ctx, posts) {
+  const urls = [...new Set(posts.flatMap(view.linksIn))].filter((u) => !u.startsWith(ctx.url.origin + "/")).slice(0, 200);
+  const { cards, missing } = await known(ctx.env.DB, urls);
+  ctx.cards = cards;
+  if (missing.length) ctx.later(lookUp(ctx.env.DB, missing).catch((e) => console.error(e)));
+}
+
+/** Right after writing, waits a moment so that the preview is usually there at once. */
+export async function warm(env, later, post, origin) {
+  const { missing } = await known(env.DB, view.linksIn(post).filter((u) => !u.startsWith(origin + "/")));
+  if (!missing.length) return;
+  const work = lookUp(env.DB, missing).catch((e) => console.error(e));
+  later(work);
+  await Promise.race([work, new Promise((done) => setTimeout(done, 2500))]);
+}
+
 async function savePost(ctx, form) {
   const text = (name) => String(form.get(name) ?? "").trim();
   const input = {
@@ -75,6 +93,7 @@ async function savePost(ctx, form) {
     throw e;
   }
   if (!post) return retry("元の投稿が見つかりません。削除されたかもしれません。");
+  await warm(ctx.env, ctx.later, post, ctx.url.origin);
   return go(post.status === "draft" ? `/admin/edit/${post.id}` : post.title ? db.pathOf(post) : ctx.settings.graph === "on" ? "/notes" : "/");
 }
 
@@ -153,6 +172,7 @@ async function route(ctx, request, path) {
   const show = async (options, extra = {}) => {
     const found = await db.list(env.DB, { ...options, page: n });
     const { title, ...rest } = extra;
+    await withCards(ctx, found.posts.filter((p) => !p.title));
     return send(view.page(ctx, { title, body: view.timeline(ctx, { ...found, page: n, ...rest }) }));
   };
   if (path === "/" && ctx.settings.graph === "on") return send(view.home(ctx));
@@ -182,10 +202,11 @@ async function route(ctx, request, path) {
   if (!post || (post.status !== "published" && !ctx.admin)) return null;
   // A note that became a post, or a renamed post, forwards to its current address.
   if (db.pathOf(post) !== path) return go(db.pathOf(post), 302);
+  await withCards(ctx, [post]);
   return send(view.single(ctx, post));
 }
 
-export async function handle(request, env) {
+export async function handle(request, env, later = () => {}) {
   const url = new URL(request.url);
   let path;
   try {
@@ -198,9 +219,9 @@ export async function handle(request, env) {
     if (path.startsWith("/media/")) return (await media(request, env, path.slice(7), url.searchParams.has("thumb"))) ?? send("Not Found", 404, "text/plain");
     if (!env.DB) return send("halflog: D1データベースを DB という名前でつないで、もう一度デプロイしてください。", 503, "text/plain; charset=utf-8");
     await db.ensureSchema(env.DB);
-    if (path.startsWith("/mcp/")) return (await handleMcp(request, env, url, path.slice(5))) ?? send("Not Found", 404, "text/plain");
+    if (path.startsWith("/mcp/")) return (await handleMcp(request, env, url, path.slice(5), (post) => warm(env, later, post, url.origin))) ?? send("Not Found", 404, "text/plain");
     const [settings, isAdmin] = await Promise.all([db.getSettings(env.DB), auth.isAdmin(request, env)]);
-    const ctx = { env, url, settings, admin: isAdmin };
+    const ctx = { env, url, settings, admin: isAdmin, later, cards: new Map() };
     return (await route(ctx, request, path)) ?? send(view.message(ctx, "ページが見つかりません", "削除されたか、URLが変わったのかもしれません。"), 404);
   } catch (e) {
     console.error(e);

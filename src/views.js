@@ -1,4 +1,5 @@
 import { esc, excerpt, firstImage, images, render } from "./markdown.js";
+import { youtube } from "./cards.js";
 import { pathOf } from "./db.js";
 import { daysIn, local, monthKey, pad, weekday, zone } from "./dates.js";
 import { icon, named } from "./icons.js";
@@ -15,18 +16,45 @@ function socialLinks(text) {
     .map((m) => `<a href="${esc(m[2])}" rel="me noopener">${esc(m[1])}</a>`).join("");
 }
 
-const places = (admin) => [["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"], ["/calendar", "カレンダー", "calendar"], ...(admin ? [["/admin", "設定", "admin"]] : [])];
+/** The same few buttons in the same corner of every page. */
+function dock({ settings, admin, url }) {
+  const items = [
+    settings.graph === "on" ? ["/", "トップ", "map"] : ["/", "すべて", "all"],
+    ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"], ["/calendar", "カレンダー", "calendar"],
+    ...(admin ? [["/admin", "設定", "admin"], ["/new", "書く", "edit"]] : []),
+  ];
+  return `<nav class="dock">${items.map(([href, label, mark]) => `<a${href === "/new" ? ' class="write"' : ""} href="${href}" ${named(label)}${url.pathname === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("")}</nav>`;
+}
+
+const host = (url) => new URL(url).hostname.replace(/^www\./, "");
+
+/** How a link presents itself, or nothing while (or because) nothing is known about it. */
+function cardFor(ctx) {
+  return (url) => {
+    const known = ctx.cards.get(url);
+    const video = youtube(url);
+    if (video) {
+      const name = known?.title || "YouTubeの動画";
+      return `<a class="card video" href="${esc(url)}" rel="noopener" data-video="${video.id}" data-start="${video.start}" aria-label="${esc(name)}"><span class="screen"><img src="https://i.ytimg.com/vi/${video.id}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="play">${icon("play")}</span></span><span class="about"><strong>${esc(name)}</strong><small>${esc(known?.about || "YouTube")}</small></span></a>`;
+    }
+    if (!known) return null;
+    return `<a class="card" href="${esc(url)}" rel="noopener"><span class="about"><strong>${esc(known.title)}</strong>${known.about ? `<span>${esc(known.about)}</span>` : ""}<small>${esc(known.site || host(url))}</small></span>${known.image ? `<img src="${esc(known.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</a>`;
+  };
+}
+
+/** The addresses in a post that would like a card. */
+export function linksIn(post) {
+  const urls = [];
+  render(post.body, { note: !post.title, card: (url) => void (URL.canParse(url) && urls.push(url)) });
+  return urls;
+}
+
+const bodyOf = (ctx, post) => render(post.body, { note: !post.title, card: cardFor(ctx) }).html;
 
 export function page(ctx, { title, body, description, image, type = "website", noindex = false, stage = false }) {
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
   const about = description ?? settings.description;
-  const mapped = settings.graph === "on";
-  const here = url.pathname;
-  // With the map as the front page there are no tabs: its icons lead everywhere, and one button leads back to it.
-  const nav = mapped ? "" : `<nav>${[["/", "すべて", "all"], ...places(admin)].map(([href, label, mark]) => `<a${href === "/admin" ? ' class="admin"' : ""} href="${href}" ${named(label)}${here === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("")}</nav>`;
-  const back = mapped && !stage ? `<a class="back" href="/" ${named("トップ")}>${icon("map")}</a>` : "";
-  const write = admin && !/^\/(new|admin.*)$/.test(here) ? `<a class="write" href="/new" ${named("書く")}>${icon("edit")}</a>` : "";
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -47,10 +75,9 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 </head>
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
-${back}<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
+<form class="search" action="/search" role="search">${icon("search")}<input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"></form>
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
-${nav}
 </header>
 <main>
 ${body}
@@ -58,8 +85,8 @@ ${body}
 <footer>
 <div class="links">${socialLinks(settings.links)}<a href="/feed.xml" ${named("RSS")}>${icon("feed")}</a></div>
 </footer>
-${write}
-${admin ? '<script src="/app.js" defer></script>' : ""}
+${dock(ctx)}
+${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
 </html>`;
 }
@@ -71,7 +98,7 @@ function meta(ctx, post) {
 }
 
 function item(ctx, post) {
-  if (!post.title) return `<article class="note"><div class="body">${render(post.body).html}</div>${meta(ctx, post)}</article>`;
+  if (!post.title) return `<article class="note"><div class="body">${bodyOf(ctx, post)}</div>${meta(ctx, post)}</article>`;
   const image = firstImage(post.body);
   return `<article class="post">
 <h2><a href="${pathOf(post)}">${esc(post.title)}</a></h2>
@@ -99,13 +126,12 @@ export function gallery(ctx, { posts, more, page: n }) {
   return `<h1 class="heading">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
 }
 
-/** The front page: the map fills the screen and the icons circle it. Before (or without) graph.js they wait in a row. */
+/** The front page: the map fills the screen. */
 export const home = (ctx) =>
   page(ctx, {
     stage: true,
     body: `<h1 class="unseen">${esc(ctx.settings.title)}</h1>
-<div class="graph"><canvas aria-hidden="true"></canvas>
-<nav class="ring">${places(ctx.admin).map(([href, label, mark]) => `<a href="${href}" draggable="false" ${named(label)}>${icon(mark)}</a>`).join("")}</nav></div>
+<div class="graph"><canvas aria-hidden="true"></canvas></div>
 <noscript><p><a href="/all">すべての投稿</a></p></noscript>
 <script src="/graph.js" defer></script>`,
   });
@@ -158,7 +184,7 @@ export function single(ctx, post) {
     image,
     type: "article",
     noindex: post.status === "draft",
-    body: `<article class="single ${post.title ? "post" : "note"}">${post.title ? `<h1>${esc(post.title)}</h1>` : ""}<div class="body">${render(post.body).html}</div>${meta(ctx, post)}</article>`,
+    body: `<article class="single ${post.title ? "post" : "note"}">${post.title ? `<h1>${esc(post.title)}</h1>` : ""}<div class="body">${bodyOf(ctx, post)}</div>${meta(ctx, post)}</article>`,
   });
 }
 

@@ -29,7 +29,7 @@ const schema = (properties, required = []) => ({ type: "object", properties, req
 const reads = { readOnlyHint: true, openWorldHint: false };
 const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
 const FIELDS = {
-  body: str("本文。Markdown（見出し、**太字**、リスト、> 引用、[文字](URL)、![](画像URL)、コード）と #ハッシュタグ が使える。HTMLは使えない。改行はそのまま改行、空行で段落。他の投稿へは [文字](/番号) でつなげる"),
+  body: str("本文。Markdown（見出し、**太字**、リスト、> 引用、[文字](URL)、![](画像URL)、コード）と #ハッシュタグ が使える。HTMLは使えない。改行はそのまま改行、空行で段落。1行にURLだけを書くと、リンクカードやYouTubeの動画になる。他の投稿へは [文字](/番号) でつなげる"),
   title: str("付けると記事、空ならつぶやき"),
   slug: str("記事のURL。英小文字・数字・ハイフン。省くと番号になる"),
   status: { type: "string", enum: ["published", "draft"], description: "published はすぐ全員に公開、draft は下書き" },
@@ -45,7 +45,7 @@ function show(env, url, p, whole) {
   };
 }
 
-async function write(env, input) {
+async function write(env, input, warm) {
   if (!input.body?.trim()) throw new Refusal("本文が空です。");
   if (input.body.length > 200000) throw new Refusal("本文が長すぎます。");
   input.title = (input.title ?? "").trim().slice(0, 200);
@@ -53,7 +53,9 @@ async function write(env, input) {
   const bad = db.slugError(input.slug);
   if (bad) throw new Refusal(bad);
   try {
-    return await db.save(env.DB, { ...input, body: input.body.replace(/\r\n?/g, "\n").trimEnd() });
+    const post = await db.save(env.DB, { ...input, body: input.body.replace(/\r\n?/g, "\n").trimEnd() });
+    await warm(post);
+    return post;
   } catch (e) {
     if (/UNIQUE/i.test(String(e))) throw new Refusal("そのURLは別の記事で使っています。");
     throw e;
@@ -92,20 +94,20 @@ const TOOLS = [
     name: "create_post", title: "投稿する", annotations: writes,
     description: "つぶやきか記事を投稿する。既定ではすぐ公開される。文面はユーザーの言葉をそのまま使い、頼まれていない加筆やタグ付けはしない。文面を任されたときは、先に見せるか draft で保存する。",
     inputSchema: schema({ ...FIELDS, date: str("過去の日時にするとき。例: 2026-12-23 20:51") }, ["body"]),
-    async run(env, url, { date, status = "published", body, title, slug }) {
+    async run(env, url, { date, status = "published", body, title, slug }, warm) {
       const at = date === undefined ? undefined : moment(date, zone(env));
       if (at === null) throw new Refusal("日時は 2026-12-23 20:51 の形にしてください。");
       if (at > Date.now()) throw new Refusal("未来の日時では投稿できません。");
-      return show(env, url, await write(env, { body, title, slug, status, at }), true);
+      return show(env, url, await write(env, { body, title, slug, status, at }, warm), true);
     },
   },
   {
     name: "update_post", title: "投稿を直す", annotations: { ...writes, destructiveHint: true },
     description: "指定した項目だけを書き換える。前の本文は残らないので、先に get_post で今の内容を確かめる。公開をやめるときは status を draft にする。",
     inputSchema: schema({ id: int("投稿の番号"), ...FIELDS }, ["id"]),
-    async run(env, url, { id, body, title, slug, status }) {
+    async run(env, url, { id, body, title, slug, status }, warm) {
       const p = await find(env, id);
-      return show(env, url, await write(env, { id, body: body ?? p.body, title: title ?? p.title, slug: slug ?? p.slug, status: status ?? p.status }), true);
+      return show(env, url, await write(env, { id, body: body ?? p.body, title: title ?? p.title, slug: slug ?? p.slug, status: status ?? p.status }, warm), true);
     },
   },
   {
@@ -123,7 +125,7 @@ const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
 /** Returns null, which reads as "no such page", unless the key is right. */
-export async function handleMcp(request, env, url, given) {
+export async function handleMcp(request, env, url, given, warm) {
   const key = await current(env.DB);
   if (!key || given.length !== key.length) return null;
   let diff = 0;
@@ -135,13 +137,13 @@ export async function handleMcp(request, env, url, given) {
   const many = Array.isArray(message);
   const answers = [];
   for (const m of many ? message : [message]) {
-    const answer = await answerOne(m, env, url);
+    const answer = await answerOne(m, env, url, warm);
     if (answer) answers.push(answer);
   }
   return answers.length ? reply(many ? answers : answers[0]) : new Response(null, { status: 202 });
 }
 
-async function answerOne(m, env, url) {
+async function answerOne(m, env, url, warm) {
   if (m?.jsonrpc !== "2.0" || typeof m.method !== "string") return { jsonrpc: "2.0", id: m?.id ?? null, error: { code: -32600, message: "Invalid Request" } };
   if (m.id === undefined) return null; // notifications get no answer
   const ok = (result) => ({ jsonrpc: "2.0", id: m.id, result });
@@ -169,7 +171,7 @@ async function answerOne(m, env, url) {
       if (!fits || (choices && !choices.includes(value))) throw new Refusal(`${name} の値を確認してください。`);
     }
     for (const name of tool.inputSchema.required) if (input[name] === undefined) throw new Refusal(`${name} が必要です。`);
-    return ok({ content: [{ type: "text", text: JSON.stringify(await tool.run(env, url, input)) }] });
+    return ok({ content: [{ type: "text", text: JSON.stringify(await tool.run(env, url, input, warm)) }] });
   } catch (e) {
     if (!(e instanceof Refusal)) console.error(tool.name, e);
     return ok({ content: [{ type: "text", text: e instanceof Refusal ? e.message : "サーバーでエラーが起きました。" }], isError: true });
