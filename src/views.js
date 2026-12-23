@@ -1,5 +1,6 @@
 import { esc, excerpt, firstImage, render } from "./markdown.js";
 import { pathOf } from "./db.js";
+import { icon, named } from "./icons.js";
 
 const zone = (env) => env.TIMEZONE || "Asia/Tokyo";
 
@@ -23,8 +24,8 @@ export function page(ctx, { title, body, description, image, type = "website", n
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
   const about = description ?? settings.description;
-  const nav = [["/", "すべて"], ["/posts", "記事"], ["/notes", "つぶやき"]]
-    .map(([href, label]) => `<a href="${href}"${url.pathname === href ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"]]
+    .map(([href, label, mark]) => `<a href="${href}" ${named(label)}${url.pathname === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("");
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -47,14 +48,14 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <header class="site">
 <a class="name" href="/">${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
-<nav>${nav}${admin ? '<a class="admin" href="/admin">管理</a>' : ""}</nav>
+<nav>${nav}${admin ? `<a class="admin" href="/admin" ${named("管理")}>${icon("admin")}</a>` : ""}</nav>
 </header>
 <main>
 ${body}
 </main>
 <footer>
-<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="検索" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"><button>検索</button></form>
-<div class="links">${socialLinks(settings.links)}<a href="/feed.xml">RSS</a></div>
+<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="検索" value="${esc(url.pathname === "/search" ? url.searchParams.get("q") : "")}"><button ${named("検索")}>${icon("search")}</button></form>
+<div class="links">${socialLinks(settings.links)}<a href="/feed.xml" ${named("RSS")}>${icon("feed")}</a></div>
 </footer>
 ${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
@@ -62,7 +63,7 @@ ${admin ? '<script src="/app.js" defer></script>' : ""}
 }
 
 function meta(ctx, post) {
-  const edit = ctx.admin ? ` <a href="/admin/edit/${post.id}">編集</a>` : "";
+  const edit = ctx.admin ? ` <a class="edit" href="/admin/edit/${post.id}" ${named("編集")}>${icon("edit")}</a>` : "";
   const date = post.published_at ?? post.created_at;
   return `<p class="meta"><a href="${pathOf(post)}">${time(date, ctx.env)}</a>${post.status === "draft" ? " <span>下書き</span>" : ""}${edit}</p>`;
 }
@@ -83,7 +84,7 @@ export function timeline(ctx, { posts, more, page: n, heading, empty = "まだ�
     return esc(u.pathname + u.search);
   };
   const pager = n > 1 || more
-    ? `<nav class="pager">${n > 1 ? `<a rel="prev" href="${to(n - 1)}">新しい投稿</a>` : "<span></span>"}${more ? `<a rel="next" href="${to(n + 1)}">古い投稿</a>` : ""}</nav>` : "";
+    ? `<nav class="pager">${n > 1 ? `<a rel="prev" href="${to(n - 1)}" ${named("新しい投稿")}>${icon("newer")}</a>` : "<span></span>"}${more ? `<a rel="next" href="${to(n + 1)}" ${named("古い投稿")}>${icon("older")}</a>` : ""}</nav>` : "";
   return `${heading ? `<h1 class="heading">${esc(heading)}</h1>` : ""}${posts.map((p) => item(ctx, p)).join("\n") || `<p class="empty">${esc(empty)}</p>`}${pager}`;
 }
 
@@ -109,12 +110,12 @@ ${post.id ? `<input type="hidden" name="id" value="${Number(post.id)}">` : ""}
 <input class="title" name="title" value="${esc(post.title)}" maxlength="200" aria-label="タイトル" placeholder="タイトル" enterkeyhint="next" autocomplete="off">
 <textarea name="body" rows="${quick ? 4 : 14}" aria-label="本文" required>${esc(post.body)}</textarea>
 </div>
-<label class="slug">URL（英数字。空なら番号）<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+<label class="slug">URL<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label>
 <div class="actions">
-<label class="file">画像<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+<label class="file" title="画像">${icon("image")}<input type="file" aria-label="画像" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
 <span class="status" role="status"></span>
-<button name="status" value="draft" class="plain">${draft ? "下書き保存" : "下書きに戻す"}</button>
-<button name="status" value="published"${draft ? " data-kind" : ""}>${draft ? "投稿" : "更新"}</button>
+<button name="status" value="draft" class="plain" ${named(draft ? "下書き保存" : "下書きに戻す")}>${icon(draft ? "save" : "hide")}</button>
+<button name="status" value="published" class="publish"${draft ? " data-kind" : ""} ${named(draft ? "投稿" : "更新")}>${icon(draft ? "send" : "check")}</button>
 </div>
 </form>`;
 }
@@ -124,31 +125,30 @@ export const loginForm = (ctx, { error, setup }) =>
     title: "ログイン", noindex: true,
     body: setup
       ? `<h1 class="heading">あと少しで使えます</h1><p>${esc(setup)}</p>`
-      : `<h1 class="heading">ログイン</h1><form class="login" method="post" action="/admin/login">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<label>パスワード<input type="password" name="password" autocomplete="current-password" required autofocus></label><button>ログイン</button></form>`,
+      : `<h1 class="heading">ログイン</h1><form class="login" method="post" action="/admin/login">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<label>パスワード<input type="password" name="password" autocomplete="current-password" required autofocus></label><button ${named("ログイン")}>${icon("enter")}</button></form>`,
   });
 
 export const adminHome = (ctx, { drafts, saved }) =>
   page(ctx, {
     title: "管理", noindex: true,
-    body: `<h1 class="heading">新しく書く</h1>${editor()}
-<h2 class="heading">下書き</h2>
-${drafts.length ? `<ul class="drafts">${drafts.map((d) => `<li><a href="/admin/edit/${d.id}">${esc(d.title || excerpt(d.body, 40) || "（本文なし）")}</a> ${time(d.updated_at, ctx.env)}</li>`).join("")}</ul>` : '<p class="empty">下書きはありません。</p>'}
-<h2 class="heading">サイトの設定</h2>
+    body: `<h1 class="unseen">管理</h1>${editor()}
+${drafts.length ? `<h2 class="heading">下書き</h2><ul class="drafts">${drafts.map((d) => `<li><a href="/admin/edit/${d.id}">${esc(d.title || excerpt(d.body, 40) || "（本文なし）")}</a> ${time(d.updated_at, ctx.env)}</li>`).join("")}</ul>` : ""}
+<h2 class="heading">設定</h2>
 <form class="settings" method="post" action="/admin/settings">
 ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>サイト名<input name="title" value="${esc(ctx.settings.title)}" maxlength="100" required></label>
 <label>説明<input name="description" value="${esc(ctx.settings.description)}" maxlength="200"></label>
 <label>リンク（1行に1つ、名前とURL）<textarea name="links" rows="3">${esc(ctx.settings.links)}</textarea></label>
-<button>保存</button>
+<button ${named("保存")}>${icon("check")}</button>
 </form>
-<form method="post" action="/admin/logout"><button class="plain">ログアウト</button></form>`,
+<form method="post" action="/admin/logout"><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
   });
 
 export const editPage = (ctx, { post, error }) =>
   page(ctx, {
     title: "編集", noindex: true,
-    body: `<h1 class="heading">${post.id ? "編集" : "新しく書く"}</h1>${editor({ post, error })}
-${post.id ? `<form class="delete" method="post" action="/admin/delete" data-confirm="この投稿を削除しますか？元に戻せません。"><input type="hidden" name="id" value="${Number(post.id)}"><button class="plain danger">この投稿を削除</button></form>` : ""}`,
+    body: `<h1 class="unseen">編集</h1>${editor({ post, error })}
+${post.id ? `<form class="delete" method="post" action="/admin/delete" data-confirm="この投稿を削除しますか？元に戻せません。"><input type="hidden" name="id" value="${Number(post.id)}"><button class="plain danger" ${named("削除")}>${icon("trash")}</button></form>` : ""}`,
   });
 
 export const message = (ctx, title, text) => page(ctx, { title, noindex: true, body: `<h1 class="heading">${esc(title)}</h1><p>${esc(text)}</p>` });

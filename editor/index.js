@@ -1,23 +1,23 @@
 // Loaded only for the signed-in author. Without it the plain Markdown box still works.
 import { safeUrl } from "../src/markdown.js";
+import { icon, named } from "../src/icons.js";
 import { createRich } from "./rich.js";
 
 const MAX_SIDE = 2000;
 const MODE = "halflog-editor";
 
-const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TOOLS = [
   ["heading", "見出し", '<b class="big">H</b>'],
   ["subheading", "小見出し", '<b class="small">H</b>'],
   ["bold", "太字", "<b>B</b>", true],
-  ["bullets", "箇条書き", svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'), true],
-  ["numbers", "番号付きリスト", svg('<path d="M10 6h10M10 12h10M10 18h10M4 4.5 5.5 4v4M4 14.5c0-2 2.5-1.700 2.500 0 0 1-2.500 2.500-2.500 3.500h2.500"/>')],
-  ["quote", "引用", svg('<path d="M5 5v14M10 8h10M10 12h10M10 16h6"/>')],
-  ["link", "リンク", svg('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17"/>'), true],
-  ["code", "コード", svg('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>')],
-  ["rule", "区切り線", svg('<path d="M4 12h16"/>')],
-  ["undo", "元に戻す", svg('<path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/>'), true],
-  ["redo", "やり直す", svg('<path d="m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h3"/>')],
+  ["bullets", "箇条書き", icon("bullets"), true],
+  ["numbers", "番号付きリスト", icon("numbers")],
+  ["quote", "引用", icon("quote")],
+  ["link", "リンク", icon("link"), true],
+  ["code", "コード", icon("code")],
+  ["rule", "区切り線", icon("rule")],
+  ["undo", "元に戻す", icon("undo"), true],
+  ["redo", "やり直す", icon("redo")],
 ];
 
 /** Redraws photos before upload: smaller, and without the location that phones store inside them. */
@@ -61,13 +61,13 @@ function setup(form) {
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "書式");
   const buttons = new Map();
-  for (const [name, label, icon, short] of TOOLS) {
+  for (const [name, label, mark, short] of TOOLS) {
     if (quick && !short) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.title = label;
     b.setAttribute("aria-label", label);
-    b.innerHTML = icon;
+    b.innerHTML = mark;
     b.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor, and the phone keyboard
     b.addEventListener("click", () => (name === "link" ? openLink() : rich.run(name)));
     buttons.set(name, b);
@@ -86,7 +86,7 @@ function setup(form) {
   const linkRow = document.createElement("div");
   linkRow.className = "link-row";
   linkRow.hidden = true;
-  linkRow.innerHTML = '<input type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="リンク先のURL"><button type="button">決定</button><button type="button" class="plain">外す</button>';
+  linkRow.innerHTML = `<input type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="リンク先のURL"><button type="button" ${named("決定")}>${icon("check")}</button><button type="button" class="plain" ${named("リンクを外す")}>${icon("close")}</button>`;
   const [address, apply, clear] = linkRow.children;
 
   const place = document.createElement("div");
@@ -118,16 +118,20 @@ function setup(form) {
     area.hidden = on;
     area.required = !on; // a hidden required box would silently block saving
     linkRow.hidden = true;
-    swap.textContent = on ? "Markdown" : "書式ボタン";
+    swap.textContent = on ? "M↓" : "Aa";
     swap.title = on ? "Markdownで書く" : "書式ボタンを使って書く";
+    swap.setAttribute("aria-label", swap.title);
     refresh();
   }
 
-  /** The title alone decides the kind, so the button always says what is about to be posted. */
+  /** The title alone decides the kind, so the button always shows what is about to be posted. */
   function kind() {
     const post = title.value.trim() !== "";
     slug.hidden = !post;
-    if (publish) publish.textContent = post ? "記事を投稿" : "つぶやく";
+    if (!publish) return;
+    publish.title = post ? "記事を投稿" : "つぶやく";
+    publish.setAttribute("aria-label", publish.title);
+    publish.innerHTML = icon(post ? "post" : "note") + icon("send");
   }
   title.addEventListener("input", kind);
   kind();
@@ -176,7 +180,7 @@ function setup(form) {
 
   async function add(files) {
     saves.forEach((b) => (b.disabled = true));
-    status.textContent = "画像を送っています…";
+    status.textContent = "送信中…";
     try {
       for (const file of files) {
         const data = new FormData();
@@ -187,7 +191,7 @@ function setup(form) {
         insertImage(result.url);
         changed = true;
       }
-      status.textContent = "画像を入れました。";
+      status.textContent = "";
     } catch (e) {
       status.textContent = e instanceof TypeError ? "画像を送れませんでした。通信を確認してください。" : e.message || "画像を読み込めませんでした。";
     }
