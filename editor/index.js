@@ -1,9 +1,10 @@
 // Loaded only for the signed-in author. Without it the plain Markdown box still works.
 import { safeUrl } from "../src/markdown.js";
 import { icon, named } from "../src/icons.js";
+import { store } from "./images.js";
+import "./import.js";
 import { createRich } from "./rich.js";
 
-const MAX_SIDE = 2000;
 const MODE = "halflog-editor";
 
 const TOOLS = [
@@ -19,34 +20,6 @@ const TOOLS = [
   ["undo", "元に戻す", icon("undo"), true],
   ["redo", "やり直す", icon("redo")],
 ];
-
-/** Redraws photos before upload: smaller, and without the location that phones store inside them. */
-async function prepare(file) {
-  if (file.type === "image/gif") return file; // redrawing would drop the animation
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-  const blob = await new Promise((done) => canvas.toBlob(done, type, 0.85));
-  if (!blob) throw new Error("画像を読み込めませんでした。");
-  return blob;
-}
-
-/** A small square cut from the middle, for the picture page. */
-async function thumbnail(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = Math.min(side, 480);
-  const pen = canvas.getContext("2d");
-  pen.fillStyle = "#fff"; // JPEG has no transparency
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-  return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
-}
 
 function remember(mode) {
   try {
@@ -199,14 +172,7 @@ function setup(form) {
     status.textContent = "送信中…";
     try {
       for (const file of files) {
-        const data = new FormData();
-        data.append("file", await prepare(file), "image");
-        const thumb = await thumbnail(file).catch(() => null); // the picture page can manage without it
-        if (thumb) data.append("thumb", thumb, "thumb");
-        const response = await fetch("/admin/upload", { method: "POST", body: data });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        insertImage(result.url);
+        insertImage(await store(file));
         changed = true;
       }
       status.textContent = "";

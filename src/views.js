@@ -175,7 +175,7 @@ export const loginForm = (ctx, { error, setup }) =>
       : `<h1 class="heading">ログイン</h1><form class="login" method="post" action="/admin/login">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<label>パスワード<input type="password" name="password" autocomplete="current-password" required autofocus></label><button ${named("ログイン")}>${icon("enter")}</button></form>`,
   });
 
-export const adminHome = (ctx, { drafts, saved }) =>
+export const adminHome = (ctx, { drafts, imports, saved }) =>
   page(ctx, {
     title: "設定", noindex: true,
     body: `<h1 class="unseen">設定</h1>
@@ -188,6 +188,14 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label class="check"><input type="checkbox" name="graph"${ctx.settings.graph === "on" ? " checked" : ""}>トップにつながりの図を出す</label>
 <button ${named("保存")}>${icon("check")}</button>
 </form>
+<form class="import settings">
+<label>てがろぐから取り込む（公開ページのURL）<input name="url" type="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+<label class="check"><input type="checkbox" name="category" checked>カテゴリをハッシュタグにする</label>
+<button ${named("取り込む")}>${icon("bring")}</button>
+<progress hidden></progress>
+<p class="status" role="status"></p>
+</form>
+${imports ? `<form class="settings" method="post" action="/admin/import/undo" data-confirm="取り込んだ${imports}件をすべて削除しますか？取り込んだ後の編集も消えます。"><label>取り込んだ${imports}件を取り消す</label><button class="plain danger" ${named("取り込みを取り消す")}>${icon("trash")}</button></form>` : ""}
 <form method="post" action="/admin/logout"><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
   });
 

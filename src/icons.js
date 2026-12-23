@@ -19,6 +19,7 @@ const SHAPES = {
   trash: "<path d='M10 11v6'/><path d='M14 11v6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M3 6h18'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/>",
   enter: "<path d='M5 12h14'/><path d='m12 5 7 7-7 7'/>",
   leave: "<path d='m16 17 5-5-5-5'/><path d='M21 12H9'/><path d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/>",
+  bring: "<path d='M12 3v12'/><path d='m8 11 4 4 4-4'/><path d='M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4'/>",
   newer: "<path d='m15 18-6-6 6-6'/>",
   older: "<path d='m9 18 6-6-6-6'/>",
   heading: "<path d='M4 12h8'/><path d='M4 18V6'/><path d='M12 18V6'/><path d='m17 12 3-2v8'/>",

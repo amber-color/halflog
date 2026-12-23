@@ -18,6 +18,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tags_by_post ON tags (post_id)`,
   `CREATE TABLE IF NOT EXISTS old_slugs (slug TEXT PRIMARY KEY, post_id INTEGER NOT NULL) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS imports (source TEXT PRIMARY KEY, post_id INTEGER NOT NULL) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
@@ -91,13 +92,14 @@ export async function byPath(db, name) {
   );
 }
 
-export async function save(db, { id, title, slug, body, status }) {
+/** `at` dates a new post in the past, for imports. */
+export async function save(db, { id, title, slug, body, status, at }) {
   const now = Date.now();
   const before = id ? await byId(db, id) : null;
   if (id && !before) return null;
   slug = slug || null;
   // Keep the first publication date through edits and unpublishing.
-  const publishedAt = before?.published_at ?? (status === "published" ? now : null);
+  const publishedAt = before?.published_at ?? (status === "published" ? (at ?? now) : null);
   if (before) {
     await db
       .prepare("UPDATE posts SET title = ?, slug = ?, body = ?, status = ?, updated_at = ?, published_at = ? WHERE id = ?")
@@ -106,7 +108,7 @@ export async function save(db, { id, title, slug, body, status }) {
   } else {
     const row = await db
       .prepare("INSERT INTO posts (title, slug, body, status, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
-      .bind(title, slug, body, status, now, now, publishedAt)
+      .bind(title, slug, body, status, at ?? now, now, publishedAt)
       .first();
     id = row.id;
   }
@@ -118,6 +120,24 @@ export async function save(db, { id, title, slug, body, status }) {
   await db.batch(work);
   return byId(db, id);
 }
+
+export const imported = async (db) => (await db.prepare("SELECT source, post_id AS id FROM imports").all()).results;
+
+/** Adds a post from elsewhere once; the same source a second time changes nothing. */
+export async function importPost(db, source, post) {
+  const known = await db.prepare("SELECT post_id AS id FROM imports WHERE source = ?").bind(source).first();
+  if (known) return known.id;
+  const { id } = await save(db, { title: "", slug: "", status: "published", ...post });
+  await db.prepare("INSERT INTO imports (source, post_id) VALUES (?, ?)").bind(source, id).run();
+  return id;
+}
+
+export const undoImport = (db) =>
+  db.batch([
+    ...["tags", "old_slugs"].map((t) => db.prepare(`DELETE FROM ${t} WHERE post_id IN (SELECT post_id FROM imports)`)),
+    db.prepare("DELETE FROM posts WHERE id IN (SELECT post_id FROM imports)"),
+    db.prepare("DELETE FROM imports"),
+  ]);
 
 export const remove = (db, id) =>
   db.batch(["DELETE FROM tags WHERE post_id = ?", "DELETE FROM old_slugs WHERE post_id = ?", "DELETE FROM posts WHERE id = ?"].map((s) => db.prepare(s).bind(id)));

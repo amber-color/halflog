@@ -58,6 +58,30 @@ async function upload(request, env) {
   return json({ url: `/media/${key}` });
 }
 
+/** Hands the author's own page a file from another site, for importing. Never as something a browser would run. */
+async function fetchFor(url) {
+  let target;
+  try {
+    target = new URL(url);
+  } catch {
+    return json({ error: "URLを確認してください。" }, 400);
+  }
+  if (!/^https?:$/.test(target.protocol)) return json({ error: "URLを確認してください。" }, 400);
+  const response = await fetch(target, { headers: { "user-agent": "halflog importer" } }).catch(() => null);
+  if (!response?.ok) return json({ error: `読み込めませんでした（${response?.status ?? "接続エラー"}）。` }, 502);
+  return new Response(response.body, { headers: { ...HEADERS, "content-type": "application/octet-stream", "content-disposition": "attachment", "cache-control": "no-store" } });
+}
+
+async function importOne(env, form) {
+  const body = String(form.get("body") ?? "").trim();
+  const source = String(form.get("source") ?? "");
+  const at = String(form.get("at") ?? "").match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/)?.slice(1).map(Number);
+  if (!body || body.length > MAX_BODY || !/^https?:\/\/.{1,500}$/.test(source) || !at) return json({ error: "取り込めない投稿です。" }, 400);
+  const [year, month, day, hour, minute] = at;
+  const ms = startOfDay(year, month, day, zone(env)) + (hour * 60 + minute) * 60000;
+  return json({ id: await db.importPost(env.DB, source, { body, at: ms }) });
+}
+
 async function savePost(ctx, form) {
   const text = (name) => String(form.get(name) ?? "").trim();
   const input = {
@@ -102,6 +126,11 @@ async function admin(ctx, request, path) {
     if (path === "/admin/logout") return go("/", 303, { "set-cookie": auth.clearCookie(request) });
     const form = await request.formData();
     if (path === "/admin/save") return savePost(ctx, form);
+    if (path === "/admin/import") return importOne(env, form);
+    if (path === "/admin/import/undo") {
+      await db.undoImport(env.DB);
+      return go("/admin");
+    }
     if (path === "/admin/delete") {
       await db.remove(env.DB, Number(form.get("id")));
       return go("/");
@@ -119,9 +148,12 @@ async function admin(ctx, request, path) {
     return send(view.loginForm(ctx, { setup }));
   }
   if (path === "/admin") {
+    const imports = (await db.imported(env.DB)).length;
     const { results } = await env.DB.prepare("SELECT * FROM posts WHERE status = 'draft' ORDER BY updated_at DESC LIMIT 50").all();
-    return send(view.adminHome(ctx, { drafts: results, saved: url.searchParams.has("saved") }));
+    return send(view.adminHome(ctx, { drafts: results, imports, saved: url.searchParams.has("saved") }));
   }
+  if (path === "/admin/imported") return json(await db.imported(env.DB));
+  if (path === "/admin/fetch") return fetchFor(url.searchParams.get("url"));
   const edit = path.match(/^\/admin\/edit\/(\d{1,15})$/);
   const post = edit && (await db.byId(env.DB, Number(edit[1])));
   return post ? send(view.editPage(ctx, { post })) : null;

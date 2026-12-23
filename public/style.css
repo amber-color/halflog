@@ -161,3 +161,4 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .graph { margin: -1.5rem -1.125rem 1rem; }
 .graph canvas { display: block; width: 100%; height: clamp(16rem, 38vh, 24rem); touch-action: none; -webkit-touch-callout: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .graph canvas:active { cursor: grabbing; }
+.import progress { display: block; width: 100%; margin-top: .75rem; accent-color: var(--accent); }
