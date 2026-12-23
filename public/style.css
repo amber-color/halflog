@@ -46,6 +46,8 @@ footer { margin-top: 2.5rem; font-size: .875rem; }
 
 input, textarea, button, .file { font: inherit; }
 input:not([type=file]), textarea { width: 100%; padding: .625rem .75rem; font-size: 1rem; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+/* A text box shows focus by darkening its own thin border. */
+input:not([type=file]):focus, textarea:focus { outline: 0; border-color: var(--accent); }
 textarea { display: block; resize: vertical; line-height: 1.75; }
 button, .file { flex: none; padding: .5rem 1.125rem; min-height: 2.75rem; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; }
 button:disabled { opacity: .5; }
@@ -56,7 +58,12 @@ button:disabled { opacity: .5; }
 .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .editor { padding-bottom: 1.25rem; }
 main > .editor:first-child { border-bottom: 1px solid var(--line); }
-.editor summary { padding: .5rem 0; color: var(--soft); font-size: .875rem; cursor: pointer; }
+.paper { margin-bottom: .75rem; background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+.paper:focus-within { border-color: var(--accent); }
+.paper .title, .paper textarea { background: none; border: 0; }
+.paper .title { padding: .75rem; font-size: 1.125rem; font-weight: 700; }
+.paper .title::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
+.paper textarea { border-top: 1px solid var(--line); }
 .editor label:not(.file), .settings label, .login label { display: block; margin-bottom: .75rem; font-size: .875rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .status { flex: 1; font-size: .8125rem; color: var(--soft); }
@@ -70,17 +77,15 @@ main > .editor:first-child { border-bottom: 1px solid var(--line); }
 
 /* Editor. Everything here is added by app.js. */
 [hidden] { display: none !important; }
-.tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; padding: .25rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+.tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; padding: .25rem; background: var(--field); border: solid var(--line); border-width: 1px 0; }
 .tools button { display: grid; place-items: center; min-width: 2.75rem; padding: 0 .5rem; color: var(--text); background: none; border-color: transparent; }
 .tools button[aria-pressed=true] { background: var(--shade); border-color: var(--line); }
 .tools button:disabled { opacity: .3; cursor: default; }
 .tools .big { font-size: 1.25rem; } .tools .small { font-size: .9375rem; }
 .tools .swap { margin-left: auto; font-size: .8125rem; color: var(--soft); }
-.link-row { display: flex; gap: .5rem; padding: .5rem; border: 1px solid var(--line); border-top: 0; }
+.link-row { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid var(--line); }
 .link-row input { flex: 1; min-width: 0; }
-.tools ~ textarea { border-top: 0; border-radius: 0 0 6px 6px; }
-.rich { background: var(--field); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; }
-.rich:focus-within { border-color: var(--accent); }
+.paper .tools ~ textarea { border-top: 0; }
 .ProseMirror { position: relative; min-height: 22rem; padding: .75rem; outline: 0; white-space: pre-wrap; word-wrap: break-word; font-variant-ligatures: none; }
 .quick .ProseMirror { min-height: 6.5rem; }
 .ProseMirror p { margin: 0; }

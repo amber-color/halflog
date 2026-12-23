@@ -50,6 +50,9 @@ function setup(form) {
   const status = form.querySelector(".status");
   const saves = form.querySelectorAll(".actions button");
   const quick = area.rows < 6;
+  const title = form.elements.title;
+  const slug = form.querySelector(".slug");
+  const publish = form.querySelector("[data-kind]");
   let changed = false;
   let isRich = false;
 
@@ -102,7 +105,8 @@ function setup(form) {
   function refresh() {
     const quiet = new Set(["undo", "redo"]);
     for (const [name, b] of buttons) {
-      b.disabled = !isRich || !rich.can(name);
+      b.hidden = !isRich;
+      b.disabled = !rich.can(name);
       if (!quiet.has(name)) b.setAttribute("aria-pressed", String(isRich && rich.active(name)));
     }
   }
@@ -114,10 +118,26 @@ function setup(form) {
     area.hidden = on;
     area.required = !on; // a hidden required box would silently block saving
     linkRow.hidden = true;
-    swap.textContent = on ? "Markdown" : "見たまま";
-    swap.title = on ? "Markdownで書く" : "見たままで書く";
+    swap.textContent = on ? "Markdown" : "書式ボタン";
+    swap.title = on ? "Markdownで書く" : "書式ボタンを使って書く";
     refresh();
   }
+
+  /** The title alone decides the kind, so the button always says what is about to be posted. */
+  function kind() {
+    const post = title.value.trim() !== "";
+    slug.hidden = !post;
+    if (publish) publish.textContent = post ? "記事を投稿" : "つぶやく";
+  }
+  title.addEventListener("input", kind);
+  kind();
+  // Enter in a one-line box would press the first button, which saves a draft.
+  for (const box of [title, form.elements.slug])
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      if (box === title) isRich ? rich.focus() : area.focus();
+    });
 
   function openLink() {
     linkRow.hidden = !linkRow.hidden;
@@ -143,7 +163,7 @@ function setup(form) {
     rich.setLink(null);
   });
   address.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.isComposing) e.preventDefault(), applyLink();
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) e.preventDefault(), applyLink();
     if (e.key === "Escape") (linkRow.hidden = true), rich.focus();
   });
 

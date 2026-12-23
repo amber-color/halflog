@@ -99,23 +99,22 @@ export function single(ctx, post) {
   });
 }
 
-/** One form for both kinds. The home page shows it folded down to the text box. */
+/** One form for both kinds: with a title it is a post, without one it is a note. */
 export function editor({ post = {}, error, quick = false } = {}) {
   const draft = post.status === "draft" || !post.id;
   return `<form class="editor" method="post" action="/admin/save">
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
 ${post.id ? `<input type="hidden" name="id" value="${Number(post.id)}">` : ""}
-<textarea name="body" rows="${quick ? 3 : 14}" aria-label="本文" required>${esc(post.body)}</textarea>
-<details${!quick && (post.title || post.slug || !post.id) ? " open" : ""}>
-<summary>タイトルを付けて記事にする</summary>
-<label>タイトル<input name="title" value="${esc(post.title)}" maxlength="200"></label>
-<label>URL（英数字。空なら番号）<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-</details>
+<div class="paper">
+<input class="title" name="title" value="${esc(post.title)}" maxlength="200" aria-label="タイトル" placeholder="タイトル" enterkeyhint="next" autocomplete="off">
+<textarea name="body" rows="${quick ? 4 : 14}" aria-label="本文" required>${esc(post.body)}</textarea>
+</div>
+<label class="slug">URL（英数字。空なら番号）<input name="slug" value="${esc(post.slug)}" maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label>
 <div class="actions">
 <label class="file">画像<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
 <span class="status" role="status"></span>
 <button name="status" value="draft" class="plain">${draft ? "下書き保存" : "下書きに戻す"}</button>
-<button name="status" value="published">${draft ? "投稿" : "更新"}</button>
+<button name="status" value="published"${draft ? " data-kind" : ""}>${draft ? "投稿" : "更新"}</button>
 </div>
 </form>`;
 }

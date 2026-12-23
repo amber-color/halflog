@@ -56,11 +56,12 @@ async function savePost(ctx, form) {
     body: String(form.get("body") ?? "").replace(/\r\n?/g, "\n").trimEnd(),
     status: form.get("status") === "draft" ? "draft" : "published",
   };
+  // Notes go by number. A slug left over from a removed title keeps forwarding.
+  if (!input.title) input.slug = "";
   // On failure the form comes back with everything the author typed.
   const retry = (error) => send(view.editPage(ctx, { post: input, error }), 400);
   if (!input.body.trim()) return retry("本文を書いてください。");
   if (input.body.length > MAX_BODY) return retry("本文が長すぎます。20万文字までにしてください。");
-  if (input.slug && !input.title) return retry("URLを決めるときは、タイトルも付けてください。");
   const bad = db.slugError(input.slug);
   if (bad) return retry(bad);
   let post;
