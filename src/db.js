@@ -32,7 +32,7 @@ export function ensureSchema(db) {
 }
 
 export const PAGE_SIZE = 20;
-const RESERVED = new Set(["admin", "posts", "notes", "images", "tag", "search", "media", "feed"]);
+const RESERVED = new Set(["admin", "posts", "notes", "images", "calendar", "tag", "search", "media", "feed"]);
 
 export function slugError(slug) {
   if (!slug) return null;
@@ -68,6 +68,16 @@ export async function list(db, { kind, tag, q, page = 1, status = "published" } 
     .bind(...args, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)
     .all();
   return { posts: results.slice(0, PAGE_SIZE), more: results.length > PAGE_SIZE };
+}
+
+/** Posts published in [from, to), newest first, with the nearest post on either side. */
+export async function between(db, from, to) {
+  const [posts, before, after] = await db.batch([
+    db.prepare("SELECT * FROM posts WHERE status = 'published' AND published_at >= ? AND published_at < ? ORDER BY published_at DESC, id DESC LIMIT 500").bind(from, to),
+    db.prepare("SELECT max(published_at) AS at FROM posts WHERE status = 'published' AND published_at < ?").bind(from),
+    db.prepare("SELECT min(published_at) AS at FROM posts WHERE status = 'published' AND published_at >= ?").bind(to),
+  ]);
+  return { posts: posts.results, before: before.results[0].at, after: after.results[0].at };
 }
 
 export const byId = (db, id) => db.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first();

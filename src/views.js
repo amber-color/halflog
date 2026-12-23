@@ -1,16 +1,11 @@
 import { esc, excerpt, firstImage, images, render } from "./markdown.js";
 import { pathOf } from "./db.js";
+import { daysIn, local, monthKey, pad, weekday, zone } from "./dates.js";
 import { icon, named } from "./icons.js";
 
-const zone = (env) => env.TIMEZONE || "Asia/Tokyo";
-
 function when(ms, env) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: zone(env), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(ms).map((p) => [p.type, p.value]),
-  );
-  return `${parts.year}.${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`;
+  const l = local(ms, zone(env));
+  return `${l.year}.${pad(l.month)}.${pad(l.day)} ${pad(l.hour)}:${pad(l.minute)}`;
 }
 
 const time = (ms, env) => `<time datetime="${new Date(ms).toISOString()}">${when(ms, env)}</time>`;
@@ -24,7 +19,7 @@ export function page(ctx, { title, body, description, image, type = "website", n
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
   const about = description ?? settings.description;
-  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"]]
+  const nav = [["/", "すべて", "all"], ["/posts", "記事", "post"], ["/notes", "つぶやき", "note"], ["/images", "画像", "gallery"], ["/calendar", "カレンダー", "calendar"]]
     .map(([href, label, mark]) => `<a href="${href}" ${named(label)}${url.pathname === href ? ' aria-current="page"' : ""}>${icon(mark)}</a>`).join("");
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -92,10 +87,45 @@ function pagerFor(ctx, n, more) {
 export function gallery(ctx, { posts, more, page: n }) {
   const cells = posts.flatMap((post) =>
     images(post.body).map(({ src, alt }) => {
-      const small = src.startsWith("/media/") ? `${src}?thumb` : src;
-      return `<a href="${pathOf(post)}"><img src="${esc(small)}" alt="${esc(alt || post.title || excerpt(post.body, 40) || "画像")}" loading="lazy"></a>`;
+      return `<a href="${pathOf(post)}"><img src="${esc(thumb(src))}" alt="${esc(alt || post.title || excerpt(post.body, 40) || "画像")}" loading="lazy"></a>`;
     }));
   return `<h1 class="unseen">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
+}
+
+const thumb = (src) => (src.startsWith("/media/") ? `${src}?thumb` : src);
+
+/** A month of squares: a photo where there is one, a dot where there are only words. The posts are listed below. */
+export function calendar(ctx, { year, month, day, posts, newer, older }) {
+  const tz = zone(ctx.env);
+  const here = `/calendar?m=${monthKey({ year, month })}`;
+  const now = local(Date.now(), tz);
+  const days = new Map();
+  for (const post of posts) {
+    const at = local(post.published_at, tz);
+    const found = days.get(at.day) ?? { posts: [], photo: null };
+    found.photo ??= firstImage(post.body);
+    found.posts.push({ post, at });
+    days.set(at.day, found);
+  }
+  const cells = Array.from({ length: weekday(year, month, 1) }, () => "<span></span>");
+  for (let d = 1; d <= daysIn(year, month); d++) {
+    const found = days.get(d);
+    const today = now.year === year && now.month === month && now.day === d ? ' class="today"' : "";
+    const number = `<b${today}>${d}</b>`;
+    if (!found) cells.push(`<span>${number}</span>`);
+    else {
+      const on = d === day;
+      cells.push(`<a href="${on ? here : `${here}&amp;d=${d}`}" aria-label="${month}月${d}日 ${found.posts.length}件"${on ? ' aria-current="date"' : ""}${found.photo ? ' class="photo"' : ""}>${found.photo ? `<img src="${esc(thumb(found.photo))}" alt="" loading="lazy">` : ""}${number}${found.photo ? "" : "<i></i>"}</a>`);
+    }
+  }
+  const arrow = (to, label, mark, rel) => (to ? `<a rel="${rel}" href="/calendar?m=${to}" ${named(label)}>${icon(mark)}</a>` : "<span></span>");
+  const rows = [...days].filter(([d]) => !day || d === day).flatMap(([, found]) => found.posts).map(({ post, at }) => {
+    const text = esc(post.title || excerpt(post.body.slice(0, 400), 60) || "画像");
+    return `<li><a href="${pathOf(post)}"><time datetime="${new Date(post.published_at).toISOString()}">${month}.${pad(at.day)}</time> ${post.title ? `<strong>${text}</strong>` : `<span>${text}</span>`}</a></li>`;
+  });
+  return `<div class="month">${arrow(older, "前の月", "newer", "prev")}<h1>${year}.${pad(month)}</h1>${arrow(newer, "次の月", "older", "next")}</div>
+<div class="calendar">${[..."日月火水木金土"].map((w) => `<small>${w}</small>`).join("")}${cells.join("")}</div>
+${rows.length ? `<ul class="list">${rows.join("")}</ul>` : '<p class="empty">この月の投稿はありません。</p>'}`;
 }
 
 export function timeline(ctx, { posts, more, page: n, heading, empty = "まだ投稿がありません。" }) {

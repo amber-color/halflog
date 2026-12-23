@@ -1,4 +1,5 @@
 import * as auth from "./auth.js";
+import { daysIn, local, monthKey, startOfDay, zone } from "./dates.js";
 import * as db from "./db.js";
 import * as view from "./views.js";
 
@@ -126,6 +127,23 @@ async function admin(ctx, request, path) {
   return post ? send(view.editPage(ctx, { post })) : null;
 }
 
+async function showCalendar(ctx) {
+  const { env, url } = ctx;
+  const tz = zone(env);
+  const now = local(Date.now(), tz);
+  const asked = (url.searchParams.get("m") ?? "").match(/^((?:19|20|21)\d\d)-(0[1-9]|1[0-2])$/);
+  const [year, month] = asked ? [Number(asked[1]), Number(asked[2])] : [now.year, now.month];
+  const from = startOfDay(year, month, 1, tz);
+  const to = startOfDay(year, month + 1, 1, tz);
+  const { posts, before, after } = await db.between(env.DB, from, to);
+  // The arrows skip months with nothing in them, but always lead back to the present.
+  const older = before === null ? null : monthKey(local(before, tz));
+  const newer = after !== null ? monthKey(local(after, tz)) : to <= Date.now() ? monthKey(now) : null;
+  const d = Number(url.searchParams.get("d"));
+  const day = Number.isInteger(d) && d >= 1 && d <= daysIn(year, month) && posts.some((p) => local(p.published_at, tz).day === d) ? d : null;
+  return send(view.page(ctx, { title: `${year}.${String(month).padStart(2, "0")}`, body: view.calendar(ctx, { year, month, day, posts, newer, older }) }));
+}
+
 async function route(ctx, request, path) {
   const { env, url } = ctx;
   if (path === "/admin" || path.startsWith("/admin/")) return admin(ctx, request, path);
@@ -144,6 +162,7 @@ async function route(ctx, request, path) {
     const found = await db.list(env.DB, { kind: "images", page: n });
     return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));
   }
+  if (path === "/calendar") return showCalendar(ctx);
   if (path === "/feed.xml") return send(view.feed(ctx, (await db.list(env.DB)).posts), 200, "application/rss+xml; charset=utf-8");
   if (path === "/search") {
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
