@@ -82,10 +82,8 @@ ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 <main>
 ${body}
 </main>
-<footer>
-<div class="links">${socialLinks(settings.links)}<a href="/feed.xml" ${named("RSS")}>${icon("feed")}</a></div>
-</footer>
-${dock(ctx)}
+${settings.links.trim() ? `<footer class="links">${socialLinks(settings.links)}</footer>
+` : ""}${dock(ctx)}
 ${/class="card/.test(body) ? '<script src="/embed.js" defer></script>\n' : ""}${admin ? '<script src="/app.js" defer></script>' : ""}
 </body>
 </html>`;
@@ -235,7 +233,7 @@ ${saved ? '<p class="ok" role="status">保存しました。</p>' : ""}
 <label>Claudeとつなぐ${connector ? `（接続用URL。知っている人は誰でも投稿できます）<input readonly value="${esc(connector)}">` : ""}</label>
 <div class="row"><button${connector ? ' class="plain" type="button" data-copy' : ""} ${named(connector ? "URLをコピー" : "接続用URLを作る")}>${icon(connector ? "copy" : "plug")}</button>${connector ? `<button class="plain" ${named("URLを作り直す")}>${icon("renew")}</button><button class="plain danger" name="off" value="1" ${named("つなぐのをやめる")}>${icon("unplug")}</button>` : ""}<span class="status" role="status"></span></div>
 </form>
-<form method="post" action="/admin/logout"><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
+<form class="row" method="post" action="/admin/logout"><a class="plain" href="/feed.xml" ${named("RSS")}>${icon("feed")}</a><button class="plain" ${named("ログアウト")}>${icon("leave")}</button></form>`,
   });
 
 export const newPage = (ctx) => page(ctx, { title: "書く", noindex: true, body: `<h1 class="unseen">書く</h1>${editor({ quick: true })}` });

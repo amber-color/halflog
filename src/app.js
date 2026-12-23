@@ -19,7 +19,7 @@ const json = (data, status = 200) => send(JSON.stringify(data), status, "applica
 const go = (to, status = 303, extra = {}) => new Response(null, { status, headers: { ...HEADERS, location: to, ...extra } });
 
 async function media(request, env, key, small) {
-  if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/.test(key)) return null;
+  if (!env.MEDIA || !/^[0-9a-f-]{36}\.(jpg|png|gif|webp|pdf)$/.test(key)) return null;
   const options = { onlyIf: request.headers };
   // Pictures uploaded before thumbnails existed fall back to the full size.
   const thumb = small && (await env.MEDIA.get(thumbKey(key), options));
