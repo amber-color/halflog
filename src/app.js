@@ -2,6 +2,7 @@ import * as auth from "./auth.js";
 import { daysIn, local, monthKey, startOfDay, zone } from "./dates.js";
 import { known, lookUp } from "./cards.js";
 import * as db from "./db.js";
+import { setIcon } from "./icon.js";
 import { imageType, keep, MAX_UPLOAD, thumbKey } from "./media.js";
 import { handleMcp, mcpKey } from "./mcp.js";
 import * as view from "./views.js";
@@ -51,22 +52,13 @@ async function upload(request, env) {
   return json({ url: `/media/${key}` });
 }
 
-/** The site's picture: `icon` for tabs and beside the name, `touch` on a solid ground for home screens. */
-async function saveIcon({ env, settings }, form) {
-  const values = { icon: "", touch: "" };
-  if (!form.has("off")) {
-    if (!env.MEDIA) return json({ error: "画像の置き場所（R2）がまだつながっていません。" }, 503);
-    for (const name of Object.keys(values)) {
-      const file = form.get(name);
-      const data = file && typeof file !== "string" && file.size < 2000000 ? await file.arrayBuffer() : null;
-      if (!data || imageType(data)?.[0] !== "png") return json({ error: "アイコンを読み込めませんでした。" }, 415);
-      values[name] = `/media/${await keep(env, data)}`;
-    }
+async function saveIcon({ env }, form) {
+  const read = async (name) => (form.get(name)?.arrayBuffer ? form.get(name).arrayBuffer() : null);
+  try {
+    return json(await setIcon(env, form.has("off") ? null : { icon: await read("icon"), touch: await read("touch") }));
+  } catch (e) {
+    return json({ error: e.message }, 415);
   }
-  await db.setSettings(env.DB, values);
-  const old = [settings.icon, settings.touch].filter(Boolean).map((u) => u.slice(7));
-  if (old.length) await env.MEDIA?.delete(old);
-  return json(values);
 }
 
 /** Gives the view the previews its links need. New ones are fetched meanwhile, for the next visit. */

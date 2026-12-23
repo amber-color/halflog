@@ -3,6 +3,7 @@
 import { moment, local, pad, zone } from "./dates.js";
 import * as db from "./db.js";
 import { excerpt } from "./markdown.js";
+import { setIcon } from "./icon.js";
 import { copy } from "./media.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -68,6 +69,24 @@ async function find(env, id) {
   return post;
 }
 
+function showSettings(url, s) {
+  return { title: s.title, description: s.description, links: s.links, map_on_top: s.graph === "on", icon: s.icon ? url.origin + s.icon : null };
+}
+
+/** A PNG handed over as base64, or as an address to fetch it from. */
+async function png(text) {
+  if (/^https?:\/\//i.test(text)) {
+    const response = await fetch(text, { headers: { "user-agent": "halflog" } }).catch(() => null);
+    if (!response?.ok || Number(response.headers.get("content-length")) > 2000000) throw new Refusal("画像を読み込めませんでした。");
+    return response.arrayBuffer();
+  }
+  try {
+    return Uint8Array.from(atob(text.replace(/^data:image\/png;base64,|\s/g, "")), (c) => c.charCodeAt(0)).buffer;
+  } catch {
+    throw new Refusal("画像はURLか、PNGのbase64で渡してください。");
+  }
+}
+
 const TOOLS = [
   {
     name: "list_posts", title: "投稿の一覧・検索", annotations: reads,
@@ -121,6 +140,41 @@ const TOOLS = [
       if (p.title ? given !== p.title : !given || !body.startsWith(given) || given.length < Math.min(10, body.length)) throw new Refusal("番号と題名（または本文の冒頭）が合いません。get_post で確かめてください。");
       await db.remove(env.DB, id);
       return { deleted: show(env, url, p, true) };
+    },
+  },
+  {
+    name: "get_settings", title: "サイトの設定を見る", annotations: reads,
+    description: "サイト名、説明、リンク、トップの図、アイコンの今の設定を返す。",
+    inputSchema: schema({}),
+    run: async (env, url) => showSettings(url, await db.getSettings(env.DB)),
+  },
+  {
+    name: "update_settings", title: "サイトの設定を変える", annotations: { ...writes, destructiveHint: true },
+    description: "指定した項目だけを変える。すぐ全員に見えるので、ユーザーに頼まれた項目だけを変える。前の値は残らないので、先に get_settings で確かめる。",
+    inputSchema: schema({
+      title: str("サイト名。100文字まで"), description: str("サイト名の下に出る説明。200文字まで。空で消す"),
+      links: str("ページの下に出るリンク。1行に1つ「名前 URL」。空で消す"), map_on_top: { type: "boolean", description: "トップにつながりの図を出すか。false なら普通の一覧" },
+    }),
+    async run(env, url, { title, description, links, map_on_top }) {
+      const values = {};
+      if (title !== undefined && !(values.title = title.trim().slice(0, 100))) throw new Refusal("サイト名が空です。");
+      if (description !== undefined) values.description = description.trim().slice(0, 200);
+      if (links !== undefined) values.links = links.trim().slice(0, 2000);
+      if (map_on_top !== undefined) values.graph = map_on_top ? "on" : "off";
+      if (!Object.keys(values).length) throw new Refusal("変える項目がありません。");
+      await db.setSettings(env.DB, values);
+      return showSettings(url, await db.getSettings(env.DB));
+    },
+  },
+  {
+    name: "set_icon", title: "サイトのアイコンを変える", annotations: { ...writes, destructiveHint: true },
+    description: "タブ、スマホのホーム画面、サイト名の横に出るアイコンを変える。正方形のPNGを、URLかbase64で渡す。content は192〜256pxで背景は透明でもよい。touch_content はホーム画面用で、180px以上、背景を塗ったもの。省くと content を使う。remove を true にすると外す。",
+    inputSchema: schema({ content: str("アイコンのPNG（URLかbase64）"), touch_content: str("ホーム画面用のPNG（URLかbase64）"), remove: { type: "boolean", description: "アイコンを外す" } }),
+    async run(env, url, { content, touch_content, remove }) {
+      if (!remove && !content) throw new Refusal("content が必要です。");
+      const icon = remove ? null : await png(content);
+      await setIcon(env, remove ? null : { icon, touch: touch_content ? await png(touch_content) : icon }).catch((e) => { throw new Refusal(e.message); });
+      return showSettings(url, await db.getSettings(env.DB));
     },
   },
   {
