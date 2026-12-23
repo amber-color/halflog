@@ -439,7 +439,7 @@
   }
 
   // --- Motion, measured in seconds, so it is alike at 30, 60 or 120 frames a second.
-  const DRIFT = 0.2; // radians a second, only while zoomed out
+  const DRIFT = 0.1; // radians a second, only while zoomed out
   const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
   const touching = new Map();
   let grip = null, frame = 0, last = 0, visible = false;
