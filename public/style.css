@@ -68,7 +68,10 @@ article > p { margin: 0 0 .25rem; }
 .code { display: flex; align-items: flex-start; margin: 1rem 0; background: var(--shade); border-radius: 6px; }
 .code pre { flex: 1; min-width: 0; margin: 0; }
 .code pre.wrap { white-space: pre-wrap; }
-.code-tools { display: grid; padding: .25rem; }
+.code-tools { display: flex; padding: .25rem; }
+.code.long { flex-direction: column-reverse; align-items: stretch; }
+.code.long .code-tools { justify-content: flex-end; padding-bottom: 0; }
+.code.long pre { padding-top: .25rem; }
 .code-tools button { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; color: var(--soft); background: none; border: 0; border-radius: 6px; }
 .code-tools svg { grid-area: 1 / 1; width: 18px; height: 18px; transition: opacity .15s, scale .25s cubic-bezier(.3, 1.6, .6, 1); }
 .code-tools button[aria-pressed=true], .code-tools .done { color: var(--text); }

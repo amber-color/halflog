@@ -50,7 +50,7 @@ export function linksIn(post) {
 }
 
 // A block of code gets its buttons from code.js; until that runs they stay hidden.
-const codeTools = `<span class="code-tools" hidden><button type="button" data-do="copy" ${named("コピー")}>${icon("copy")}${icon("check")}</button><button type="button" data-do="wrap" aria-pressed="false" ${named("折り返す")}>${icon("wrap")}</button></span>`;
+const codeTools = `<span class="code-tools" hidden><button type="button" data-do="wrap" aria-pressed="false" ${named("折り返す")}>${icon("wrap")}</button><button type="button" data-do="copy" ${named("コピー")}>${icon("copy")}${icon("check")}</button></span>`;
 const bodyOf = (ctx, post) => render(post.body, { note: !post.title, card: cardFor(ctx) }).html
   .replace(/<pre>[^]*?<\/pre>/g, (pre) => `<div class="code">${pre}${codeTools}</div>`);
 
