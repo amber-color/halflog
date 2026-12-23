@@ -46,7 +46,7 @@ svg { display: block; flex: none; }
 }
 .search input:focus-visible { outline: 0; }
 @media (min-width: 40rem) { .search { --open: 20rem; } }
-.site .name img { display: inline-block; width: 1.75rem; height: 1.75rem; margin: 0 .5rem 0 0; object-fit: cover; border-radius: 22%; vertical-align: -.375rem; }
+.site .name img { display: inline-block; width: 1.75rem; height: 1.75rem; margin: 0 .5rem 0 0; object-fit: cover; border-radius: 50%; vertical-align: -.375rem; }
 .site .name { display: inline-block; max-width: calc(100% - 3.5rem); }
 header.site { margin-bottom: 1.5rem; }
 
@@ -174,7 +174,7 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .list time { flex: none; min-width: 2.75rem; color: var(--soft); font-size: .875rem; }
 .list a > :last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .site-icon { display: flex; align-items: center; gap: .5rem; }
-.site-icon > img { width: 3.5rem; height: 3.5rem; margin-right: .5rem; object-fit: cover; border-radius: 22%; }
+.site-icon > img { width: 3.5rem; height: 3.5rem; margin-right: .5rem; object-fit: cover; border-radius: 50%; }
 .settings .check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .check input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }
 

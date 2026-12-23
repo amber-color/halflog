@@ -168,7 +168,7 @@ const TOOLS = [
   },
   {
     name: "set_icon", title: "サイトのアイコンを変える", annotations: { ...writes, destructiveHint: true },
-    description: "タブ、スマホのホーム画面、サイト名の横に出るアイコンを変える。正方形のPNGを、URLかbase64で渡す。content は192〜256pxで背景は透明でもよい。touch_content はホーム画面用で、180px以上、背景を塗ったもの。省くと content を使う。remove を true にすると外す。",
+    description: "タブ、スマホのホーム画面、サイト名の横に出るアイコンを変える。正方形のPNGを、URLかbase64で渡す。content は丸く切り抜いて外側を透明にしたもの（96〜256px）。touch_content はホーム画面用で、180px以上、切り抜かず四角いまま塗ったもの。省くと content を使う。remove を true にすると外す。",
     inputSchema: schema({ content: str("アイコンのPNG（URLかbase64）"), touch_content: str("ホーム画面用のPNG（URLかbase64）"), remove: { type: "boolean", description: "アイコンを外す" } }),
     async run(env, url, { content, touch_content, remove }) {
       if (!remove && !content) throw new Refusal("content が必要です。");

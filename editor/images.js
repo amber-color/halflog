@@ -42,7 +42,7 @@ export async function store(file) {
   return result.url;
 }
 
-/** Two squares for the site's icon: one as drawn, one on white for home screens, which show no transparency. */
+/** The site's icon twice: cut to a circle, and a full square for home screens, which round it themselves and show no transparency. */
 export async function squares(file) {
   const picture = new Image(); // unlike createImageBitmap, takes SVG too
   picture.src = URL.createObjectURL(file);
@@ -61,6 +61,10 @@ export async function squares(file) {
   const seen = icon.getContext("2d");
   const cutOut = [[2, 2], [253, 2], [2, 253], [253, 253]].some(([x, y]) => seen.getImageData(x, y, 1, 1).data[3] < 250);
   const touch = draw(512, cutOut ? 56 : 0, "#fff");
+  seen.globalCompositeOperation = "destination-in";
+  seen.beginPath();
+  seen.arc(128, 128, 128, 0, 7);
+  seen.fill();
   URL.revokeObjectURL(picture.src);
   const png = (canvas) => new Promise((done) => canvas.toBlob(done, "image/png"));
   return { icon: await png(icon), touch: await png(touch) };
