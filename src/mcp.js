@@ -80,11 +80,33 @@ async function png(text) {
     if (!response?.ok || Number(response.headers.get("content-length")) > 2000000) throw new Refusal("画像を読み込めませんでした。");
     return response.arrayBuffer();
   }
+  let bytes;
   try {
-    return Uint8Array.from(atob(text.replace(/^data:image\/png;base64,|\s/g, "")), (c) => c.charCodeAt(0)).buffer;
+    bytes = Uint8Array.from(atob(text.replace(/^data:image\/png;base64,|\s/g, "")), (c) => c.charCodeAt(0));
   } catch {
     throw new Refusal("画像はURLか、PNGのbase64で渡してください。");
   }
+  if (!intact(bytes)) throw new Refusal("画像が途中で壊れています。base64を写し間違えていないか確かめてください。");
+  return bytes.buffer;
+}
+
+/** Text copied by hand goes wrong easily; every part of a PNG carries a checksum that tells. */
+function intact(b) {
+  const view = new DataView(b.buffer);
+  let at = 8;
+  while (at + 12 <= b.length) {
+    const end = at + 8 + view.getUint32(at);
+    if (end + 4 > b.length) return false;
+    let sum = -1;
+    for (let i = at + 4; i < end; i++) {
+      sum ^= b[i];
+      for (let k = 0; k < 8; k++) sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0);
+    }
+    if ((sum ^ -1) >>> 0 !== view.getUint32(end)) return false;
+    if (view.getUint32(at + 4) === 0x49454e44) return true; // IEND
+    at = end + 4;
+  }
+  return false;
 }
 
 const TOOLS = [
