@@ -52,4 +52,4 @@ cd editor && npm install && npm run build
 
 ## License
 
-MIT. The editor uses [ProseMirror](https://prosemirror.net/), also MIT; see `public/licenses.txt`.
+MIT. The editor uses [ProseMirror](https://prosemirror.net/), also MIT. The icons are from [Lucide](https://lucide.dev), ISC. See `public/licenses.txt`.

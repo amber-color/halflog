@@ -52,4 +52,4 @@ cd editor && npm install && npm run build
 
 ## ライセンス
 
-MIT。エディタには [ProseMirror](https://prosemirror.net/)（MIT）を使っています。詳細は `public/licenses.txt`。
+MIT。エディタには [ProseMirror](https://prosemirror.net/)（MIT）、アイコンには [Lucide](https://lucide.dev)（ISC）を使っています。詳細は `public/licenses.txt`。

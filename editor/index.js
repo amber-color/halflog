@@ -7,9 +7,9 @@ const MAX_SIDE = 2000;
 const MODE = "halflog-editor";
 
 const TOOLS = [
-  ["heading", "見出し", '<b class="big">H</b>'],
-  ["subheading", "小見出し", '<b class="small">H</b>'],
-  ["bold", "太字", "<b>B</b>", true],
+  ["heading", "見出し", icon("heading")],
+  ["subheading", "小見出し", icon("subheading")],
+  ["bold", "太字", icon("bold"), true],
   ["bullets", "箇条書き", icon("bullets"), true],
   ["numbers", "番号付きリスト", icon("numbers")],
   ["quote", "引用", icon("quote")],
@@ -118,20 +118,19 @@ function setup(form) {
     area.hidden = on;
     area.required = !on; // a hidden required box would silently block saving
     linkRow.hidden = true;
-    swap.textContent = on ? "M↓" : "Aa";
+    swap.innerHTML = icon(on ? "markdown" : "rich");
     swap.title = on ? "Markdownで書く" : "書式ボタンを使って書く";
     swap.setAttribute("aria-label", swap.title);
     refresh();
   }
 
-  /** The title alone decides the kind, so the button always shows what is about to be posted. */
+  /** The title alone decides the kind, so the address box appears only for posts. */
   function kind() {
     const post = title.value.trim() !== "";
     slug.hidden = !post;
     if (!publish) return;
     publish.title = post ? "記事を投稿" : "つぶやく";
     publish.setAttribute("aria-label", publish.title);
-    publish.innerHTML = icon(post ? "post" : "note") + icon("send");
   }
   title.addEventListener("input", kind);
   kind();

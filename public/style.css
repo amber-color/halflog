@@ -65,7 +65,9 @@ main > .editor:first-child { border-bottom: 1px solid var(--line); }
 .paper .title { padding: .75rem; font-size: 1.125rem; font-weight: 700; }
 .paper .title::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
 .paper textarea { border-top: 1px solid var(--line); }
-.publish { padding: 0 1rem; }
+.publish { border-radius: 50%; }
+.actions .plain, .actions .file { color: var(--soft); border-color: transparent; }
+.actions .file { margin-left: -.6875rem; }
 .edit { padding: .5rem; margin: -.5rem 0; }
 .edit svg { width: 18px; height: 18px; }
 .pager a { padding: .625rem; }
@@ -86,8 +88,7 @@ main > .editor:first-child { border-bottom: 1px solid var(--line); }
 .tools button { display: grid; place-items: center; min-width: 2.75rem; padding: 0 .5rem; color: var(--text); background: none; border-color: transparent; }
 .tools button[aria-pressed=true] { background: var(--shade); border-color: var(--line); }
 .tools button:disabled { opacity: .3; cursor: default; }
-.tools .big { font-size: 1.25rem; } .tools .small { font-size: .9375rem; }
-.tools .swap { margin-left: auto; font-size: .9375rem; font-weight: 600; color: var(--soft); }
+.tools .swap { margin-left: auto; color: var(--soft); }
 .link-row { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid var(--line); }
 .link-row input { flex: 1; min-width: 0; }
 .paper .tools ~ textarea { border-top: 0; }
