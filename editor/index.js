@@ -2,7 +2,6 @@
 import { safeUrl } from "../src/markdown.js";
 import { icon, named } from "../src/icons.js";
 import { store, thumbnail } from "./images.js";
-import "./import.js";
 import { createRich } from "./rich.js";
 
 const MODE = "halflog-editor";

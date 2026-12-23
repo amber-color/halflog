@@ -12,9 +12,8 @@ Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when y
 - Posts and notes in one timeline, with separate lists for each
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
 - A picture page: every image as a grid of squares, each linking to its post
-- A 3D network of posts on the home page. Posts are joined by links to each other, shared hashtags and the order of writing. It can be turned off in the settings
-- A connector for Claude: ask it to post, edit, search or import for you. Create the address in the settings and add it to Claude as a custom connector without sign-in. Anyone who has the address can post, so treat it like a password; the settings can replace it or switch it off
-- Import from [てがろぐ (Tegalog)](https://www.nishishi.com/cgi/tegalog/): enter the public address in the settings and posts come across with their dates, pictures and hashtags
+- A 3D map of posts on the home page: posts gather around the hashtag they share, and links between posts join them. Drag to turn, pinch to zoom, tap a hashtag to go closer. It can be turned off in the settings
+- A connector for Claude: ask it to post, edit or search for you. Create the address in the settings and add it to Claude as a custom connector without sign-in. Anyone who has the address can post, so treat it like a password; the settings can replace it or switch it off
 - A calendar of each month, with photos on the days that have them
 - Drafts, hashtags, search, RSS and link previews
 - Image upload. Photos are resized in the browser, which also removes location data (GIFs are sent as they are)

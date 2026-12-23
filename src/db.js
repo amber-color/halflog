@@ -18,7 +18,6 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tags_by_post ON tags (post_id)`,
   `CREATE TABLE IF NOT EXISTS old_slugs (slug TEXT PRIMARY KEY, post_id INTEGER NOT NULL) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID`,
-  `CREATE TABLE IF NOT EXISTS imports (source TEXT PRIMARY KEY, post_id INTEGER NOT NULL) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
@@ -92,7 +91,7 @@ export async function byPath(db, name) {
   );
 }
 
-/** `at` dates a new post in the past, for imports. */
+/** `at` dates a new post in the past. */
 export async function save(db, { id, title, slug, body, status, at }) {
   const now = Date.now();
   const before = id ? await byId(db, id) : null;
@@ -121,31 +120,6 @@ export async function save(db, { id, title, slug, body, status, at }) {
   return byId(db, id);
 }
 
-export const imported = async (db) => (await db.prepare("SELECT source, post_id AS id FROM imports").all()).results;
-
-/** Adds a post from elsewhere once; the same source a second time changes nothing. */
-export async function importPost(db, source, { body, at }) {
-  const known = await db.prepare("SELECT post_id AS id FROM imports WHERE source = ?").bind(source).first();
-  if (known) return known.id;
-  // Few statements on purpose: one request may only run a limited number of them.
-  const { id } = await db
-    .prepare("INSERT INTO posts (title, body, status, created_at, updated_at, published_at) VALUES ('', ?, 'published', ?, ?, ?) RETURNING id")
-    .bind(body, at, Date.now(), at)
-    .first();
-  await db.batch([
-    db.prepare("INSERT INTO imports (source, post_id) VALUES (?, ?)").bind(source, id),
-    db.prepare("INSERT OR IGNORE INTO tags (post_id, tag) SELECT ?, value FROM json_each(?)").bind(id, JSON.stringify(render(body).tags)),
-  ]);
-  return id;
-}
-
-export const undoImport = (db) =>
-  db.batch([
-    ...["tags", "old_slugs"].map((t) => db.prepare(`DELETE FROM ${t} WHERE post_id IN (SELECT post_id FROM imports)`)),
-    db.prepare("DELETE FROM posts WHERE id IN (SELECT post_id FROM imports)"),
-    db.prepare("DELETE FROM imports"),
-  ]);
-
 export const allTags = async (db) =>
   (await db.prepare("SELECT t.tag, count(*) AS count FROM tags t JOIN posts p ON p.id = t.post_id WHERE p.status = 'published' GROUP BY t.tag ORDER BY count DESC, t.tag LIMIT 500").all()).results;
 
@@ -154,11 +128,14 @@ export const remove = (db, id) =>
 
 const GRAPH_POSTS = 300;
 
-/** Posts and their tags as dots; links between posts, shared tags and the order of writing as lines. */
+/**
+ * Posts as dots, gathered into separate groups. Each post lives with the rarest hashtag it shares with others,
+ * so broad tags do not pull everything into one lump. Its other tags come along as "also" lines.
+ */
 export async function graph(db, origin) {
   const [posts, tags, old] = await db.batch([
     db.prepare("SELECT id, title, slug, body FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?").bind(GRAPH_POSTS),
-    db.prepare(`SELECT t.post_id, t.tag FROM tags t JOIN (SELECT id FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?) p ON p.id = t.post_id`).bind(GRAPH_POSTS),
+    db.prepare(`SELECT t.post_id, t.tag FROM tags t JOIN (SELECT id FROM posts WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?) p ON p.id = t.post_id ORDER BY t.tag`).bind(GRAPH_POSTS),
     db.prepare("SELECT slug, post_id FROM old_slugs"),
   ]);
   const nodes = [];
@@ -168,10 +145,38 @@ export async function graph(db, origin) {
     index.set(p.id, nodes.length).set(String(p.id), nodes.length);
     if (p.slug) index.set(p.slug, nodes.length);
     const label = excerpt(p.title || p.body.slice(0, 200).replace(/#[\p{L}\p{N}_ー]+/gu, ""), 14) || "画像";
-    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p) });
-    if (nodes.length > 1) edges.push([nodes.length - 2, nodes.length - 1, "time"]);
+    nodes.push({ kind: p.title ? "post" : "note", label, url: pathOf(p), group: -1 });
   }
   for (const o of old.results) if (index.has(o.post_id) && !index.has(o.slug)) index.set(o.slug, index.get(o.post_id));
+
+  const uses = new Map();
+  const own = new Map();
+  for (const { post_id, tag } of tags.results) {
+    uses.set(tag, (uses.get(tag) ?? 0) + 1);
+    own.set(post_id, [...(own.get(post_id) ?? []), tag]);
+  }
+  const hubs = new Map();
+  const hub = (tag) => {
+    if (!hubs.has(tag)) {
+      hubs.set(tag, nodes.length);
+      nodes.push({ kind: "tag", label: `#${tag}`, url: `/tag/${encodeURIComponent(tag)}`, group: nodes.length });
+    }
+    return hubs.get(tag);
+  };
+  const shared = [...own].map(([id, list]) => [index.get(id), list.filter((t) => uses.get(t) > 1).sort((a, b) => uses.get(a) - uses.get(b))]);
+  for (const [dot, [home]] of shared)
+    if (home) {
+      nodes[dot].group = hub(home);
+      edges.push([dot, hub(home), "home"]);
+    }
+  for (const [dot, [, ...others]] of shared) for (const tag of others) if (hubs.has(tag)) edges.push([dot, hubs.get(tag), "also"]);
+  // Posts without a shared tag hold on to each other in the order they were written.
+  let before = -1;
+  posts.results.forEach((_, dot) => {
+    if (nodes[dot].group >= 0) return;
+    if (before >= 0) edges.push([before, dot, "time"]);
+    before = dot;
+  });
 
   const joined = new Set();
   const address = new RegExp(`(?:\\]\\(|${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})/([a-z0-9-]+)(?![\\w/.-])`, "g");
@@ -184,14 +189,6 @@ export async function graph(db, origin) {
       joined.add(key);
       edges.push([from, to, "link"]);
     }
-  }
-  const hubs = new Map();
-  for (const { post_id, tag } of tags.results) {
-    if (!hubs.has(tag)) {
-      hubs.set(tag, nodes.length);
-      nodes.push({ kind: "tag", label: `#${tag}`, url: `/tag/${encodeURIComponent(tag)}` });
-    }
-    edges.push([index.get(post_id), hubs.get(tag), "tag"]);
   }
   return { nodes, edges };
 }
