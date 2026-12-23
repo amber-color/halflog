@@ -71,6 +71,11 @@ article .meta { display: flex; align-items: center; margin: .25rem 0 0; font-siz
 .meta a { color: inherit; text-decoration: none; margin-right: .75rem; }
 .rise :is(main article:not(.single), .gallery > a):not(.up, .there) { opacity: 0; }
 .up { animation: up .85s cubic-bezier(.16, .84, .3, 1) backwards; }
+main img.loading { color: transparent; background: linear-gradient(100deg, var(--shade) 35%, color-mix(in srgb, var(--shade), var(--text) 9%) 50%, var(--shade) 65%) 0 0 / 300% 100%; animation: passing 1.5s linear infinite; }
+.body img.loading:not(.card img) { display: block; width: 100%; aspect-ratio: 4 / 3; }
+main img.loaded { animation: focus .7s ease-out; }
+@keyframes passing { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes focus { from { opacity: .25; filter: blur(14px); clip-path: inset(0); } to { filter: blur(0); clip-path: inset(0); } }
 @keyframes up { from { opacity: 0; translate: 0 2.5rem; } }
 .heading { font-size: 1.125rem; }
 .empty { color: var(--soft); }
