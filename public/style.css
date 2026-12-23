@@ -191,10 +191,10 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .found .count { width: fit-content; margin: 0 -.5rem 0 auto; padding: .375rem .5rem; color: var(--soft); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .row { display: flex; align-items: center; gap: .5rem; }
 
-/* Every page keeps its buttons in a row in the lower right corner. No frame, only a soft patch that clears what lies behind. */
+/* Every page keeps its buttons in a row in the lower right corner. No frame: each has a small soft patch of its own. */
 .dock { position: fixed; right: max(.5rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 4; display: flex; }
 .dock a { position: relative; display: grid; place-items: center; width: clamp(2.375rem, 11.5vw, 2.75rem); height: 2.75rem; color: var(--text); border-radius: 50%; }
-.dock::before { content: ""; position: absolute; z-index: -1; inset: 0 -.25rem; background: var(--bg); border-radius: 1.5rem; box-shadow: 0 0 .5rem .375rem var(--bg); filter: blur(.25rem); pointer-events: none; }
+.dock a:not(.write)::before { content: ""; position: absolute; z-index: -1; inset: calc(50% - 1.1875rem); background: radial-gradient(closest-side, var(--bg) 55%, transparent); pointer-events: none; }
 .lens::before { content: ""; position: absolute; z-index: -1; background: radial-gradient(closest-side, var(--bg) 50%, transparent); pointer-events: none; }
 .dock a[aria-current]:not(.write)::after { content: ""; position: absolute; bottom: .1875rem; width: .25rem; height: .25rem; background: currentColor; border-radius: 50%; }
 .dock .write { margin-left: .25rem; color: var(--on-accent); background: var(--accent); }
