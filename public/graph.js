@@ -12,7 +12,7 @@
   const nodes = data.nodes.map((n, i, all) => {
     const y = 1 - (2 * (i + 0.5)) / all.length;
     const r = Math.sqrt(1 - y * y);
-    return { ...n, x: 60 * r * Math.cos(i * 2.4), y: 60 * y, z: 60 * r * Math.sin(i * 2.4), vx: 0, vy: 0, vz: 0, near: new Set() };
+    return { ...n, x: 60 * r * Math.cos(i * 2.4), y: 60 * y, z: 60 * r * Math.sin(i * 2.4), vx: 0, vy: 0, vz: 0, shown: 0, wide: 0, near: new Set() };
   });
   const edges = data.edges.map(([a, b, kind]) => ({ a: nodes[a], b: nodes[b], kind }));
   for (const { a, b, kind } of edges) if (kind !== "time") a.near.add(b), b.near.add(a);
@@ -75,7 +75,7 @@
   }
 
   let pointed = null;
-  function draw() {
+  function draw(dt) {
     const far = Math.max(...nodes.map((n) => Math.hypot(n.x, n.y, n.z)), 30);
     reach += (far - reach) * 0.1;
     const camera = reach * 3;
@@ -114,51 +114,82 @@
       pen.fillStyle = n.kind === "tag" ? color.soft : color.text;
       pen.fill();
     }
-    // Names from front to back, leaving out any that would overlap.
+    // Names from front to back, leaving out any that would overlap. One already showing goes first
+    // and each fades in and out, so names do not flicker as the figure turns.
     const taken = [];
+    const chosen = new Set();
+    const many = nodes.length > 14 && !pointed;
+    const named = pointed ? [pointed, ...pointed.near] : [...nodes].sort((a, b) => b.front + b.shown * 0.2 - a.front - a.shown * 0.2);
     pen.textAlign = "center";
     pen.textBaseline = "top";
-    const named = pointed ? [pointed, ...order.filter((n) => pointed.near.has(n))] : order.reverse();
+    pen.lineJoin = "round";
+    pen.lineWidth = 3;
+    const font = (n) => `${n.kind === "post" ? 600 : 400} ${n.kind === "tag" ? 10 : 11}px ${color.font}`;
     for (const n of named) {
-      if (n !== pointed && !pointed && nodes.length > 14 && (n.front < 0.6 || taken.length >= Math.max(6, width / 60))) break;
-      const px = n.kind === "tag" ? 10 : 11;
-      pen.font = `${n.kind === "post" ? 600 : 400} ${px}px ${color.font}`;
-      const w = pen.measureText(n.label).width;
-      const x = Math.min(Math.max(n.sx, w / 2 + 2), width - w / 2 - 2);
-      const box = [x - w / 2 - 3, n.sy + n.size + 2, x + w / 2 + 3, n.sy + n.size + 5 + px];
+      if (many && (n.front + n.shown * 0.1 < 0.62 || taken.length >= Math.max(6, width / 60))) continue;
+      if (!n.wide) (pen.font = font(n)), (n.wide = pen.measureText(n.label).width);
+      const x = Math.min(Math.max(n.sx, n.wide / 2 + 2), width - n.wide / 2 - 2);
+      const top = n.sy + n.size + 4;
+      const box = [x - n.wide / 2 - 3, top - 2, x + n.wide / 2 + 3, top + 12];
       if (box[3] > height || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
       taken.push(box);
-      pen.globalAlpha = n === pointed ? 1 : 0.25 + 0.7 * n.front;
-      pen.fillStyle = n.kind === "tag" ? color.soft : color.text;
-      const show = pen.globalAlpha;
-      pen.globalAlpha = 0.85; // a rim in the background colour keeps names readable over lines
-      pen.lineWidth = 3;
-      pen.lineJoin = "round";
+      chosen.add(n);
+    }
+    fading = false;
+    const step = ease(dt, 0.12);
+    for (const n of order) {
+      const goal = chosen.has(n) ? 1 : 0;
+      n.shown += (goal - n.shown) * step;
+      if (Math.abs(goal - n.shown) < 0.02) n.shown = goal;
+      else fading = true;
+      if (!n.shown) continue;
+      const x = Math.min(Math.max(n.sx, n.wide / 2 + 2), width - n.wide / 2 - 2);
+      const top = n.sy + n.size + 4;
+      pen.font = font(n);
+      pen.globalAlpha = 0.85 * n.shown; // a rim in the background colour keeps names readable over lines
       pen.strokeStyle = color.bg;
-      pen.strokeText(n.label, x, n.sy + n.size + 4);
-      pen.globalAlpha = show;
-      pen.fillText(n.label, x, n.sy + n.size + 4);
+      pen.strokeText(n.label, x, top);
+      pen.globalAlpha = (n === pointed ? 1 : 0.25 + 0.7 * n.front) * n.shown;
+      pen.fillStyle = n.kind === "tag" ? color.soft : color.text;
+      pen.fillText(n.label, x, top);
     }
     pen.globalAlpha = 1;
   }
 
-  let grip = null, spinX = 0, spinY = 0, touched = false, frame = 0, visible = false;
-  const idle = 0.0022;
-  function tick() {
+  // Everything below is measured in seconds, so it moves alike at 30, 60 or 120 frames a second.
+  const DRIFT = 0.28; // radians a second: one turn in about 22 seconds
+  const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
+  let grip = null, frame = 0, last = 0, visible = false, fading = false;
+  let owedX = 0, owedY = 0; // how far the finger is ahead of the figure
+  let speedX = 0, speedY = 0;
+  function tick(now) {
     frame = 0;
+    const dt = Math.min(Math.max(now - last, 1), 50) / 1000;
+    last = now;
     if (heat > 0.03) settle();
-    if (!grip) {
-      const drift = touched || still.matches || pointed ? 0 : idle;
-      if (spinX || spinY || drift) turn(spinX + drift, spinY);
-      spinX = Math.abs(spinX) < 0.0004 ? 0 : spinX * 0.95;
-      spinY = Math.abs(spinY) < 0.0004 ? 0 : spinY * 0.95;
-      if (!spinX && !spinY && touched && !still.matches) touched = false; // drift on once it has come to rest
+    if (grip) {
+      // Closing most of the gap each frame hides uneven touch events without feeling late.
+      const k = ease(dt, 0.035);
+      const x = owedX * k, y = owedY * k;
+      owedX -= x; owedY -= y;
+      turn(x, y);
+      const blend = ease(dt, 0.07);
+      speedX += (x / dt - speedX) * blend;
+      speedY += (y / dt - speedY) * blend;
+    } else {
+      // A flick runs down gently into the resting drift rather than stopping first.
+      const slow = ease(dt, 0.9);
+      speedX += ((still.matches || pointed ? 0 : DRIFT) - speedX) * slow;
+      speedY += (0 - speedY) * slow;
+      turn(speedX * dt, speedY * dt);
     }
-    draw();
-    if (heat > 0.03 || grip || spinX || spinY || !still.matches) wake();
+    draw(dt);
+    if (heat > 0.03 || grip || fading || !still.matches || Math.abs(speedX) + Math.abs(speedY) > 0.01) wake();
   }
   function wake() {
-    if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+    if (frame || !visible || document.hidden) return;
+    if (performance.now() - last > 100) last = performance.now();
+    frame = requestAnimationFrame(tick);
   }
 
   const at = (e) => {
@@ -184,9 +215,7 @@
     if (!e.isPrimary || e.button) return;
     canvas.setPointerCapture(e.pointerId);
     grip = { x: e.clientX, y: e.clientY, moved: 0 };
-    spinX = spinY = 0;
-    touched = true;
-    if (e.pointerType !== "mouse") point(find(e, 18));
+    owedX = owedY = speedX = speedY = 0;
     wake();
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -195,19 +224,22 @@
     const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
     grip.moved += Math.hypot(dx, dy);
     if (grip.moved > 8) point(null);
-    spinX = dx * 0.009;
-    spinY = -dy * 0.009;
-    turn(spinX, spinY);
-    Object.assign(grip, { x: e.clientX, y: e.clientY, time: e.timeStamp });
+    owedX += dx * 0.009;
+    owedY -= dy * 0.009;
+    Object.assign(grip, { x: e.clientX, y: e.clientY });
+    wake();
   });
   const release = (e) => {
     if (!grip || !e.isPrimary) return;
-    const { moved, time } = grip;
+    const { moved } = grip;
     grip = null;
-    if (still.matches || e.timeStamp - time > 80) spinX = spinY = 0; // held still before letting go
+    speedX = Math.min(Math.max(speedX, -7), 7);
+    speedY = Math.min(Math.max(speedY, -7), 7);
     const n = e.type === "pointerup" && moved <= 8 ? find(e, e.pointerType === "mouse" ? 8 : 18) : null;
-    if (e.pointerType !== "mouse" && !n) point(null);
-    if (n) location.href = n.url;
+    if (n) {
+      point(n);
+      location.href = n.url;
+    }
     wake();
   };
   canvas.addEventListener("pointerup", release);
@@ -215,7 +247,7 @@
   canvas.addEventListener("pointerleave", () => !grip && point(null));
 
   measure();
-  if (still.matches) while (heat > 0.03) settle();
+  while (heat > (still.matches ? 0.03 : 0.5)) settle(); // the roughest movement happens before anything is shown
   new ResizeObserver(() => (measure(), wake())).observe(canvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => (measure(), wake()));
   document.addEventListener("visibilitychange", wake);

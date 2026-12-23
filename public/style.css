@@ -157,7 +157,7 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .settings .check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .check input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }
 
-/* The network. Sideways strokes turn it; up and down still scroll the page. */
+/* The network. Strokes on it turn it in any direction; the page scrolls from anywhere else. */
 .graph { margin: -1.5rem -1.125rem 1rem; }
-.graph canvas { display: block; width: 100%; height: clamp(16rem, 38vh, 24rem); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.graph canvas { display: block; width: 100%; height: clamp(16rem, 38vh, 24rem); touch-action: none; -webkit-touch-callout: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .graph canvas:active { cursor: grabbing; }
