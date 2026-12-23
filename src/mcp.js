@@ -131,9 +131,10 @@ const TOOLS = [
     async run(env, url, input, warm) {
       const old = input.url.match(/^https:\/\/ame\.holy\.jp\/\?p=(\d+)(&dry)?$/); // temporary: an article of the old site
       if (old) {
-        const { post, report } = await importPost(env, old[1], !!old[2]).catch((e) => { throw new Refusal(e.message); });
+        const { post, report } = await importPost(env, old[1], !!old[2], (slug) => db.byPath(env.DB, slug)).catch((e) => { throw new Refusal(e.message); });
         if (old[2]) return { ...post, report };
-        return { ...show(env, url, await write(env, { ...post, status: "published", at: moment(post.date, zone(env)) }, warm)), report };
+        const { date, ...input } = post;
+        return { ...show(env, url, await write(env, { ...input, status: "published", at: moment(date, zone(env)) }, warm)), report };
       }
       const src = await copy(env, input.url).catch((e) => { throw new Refusal(e.message); });
       return { markdown: `![](${src})`, url: url.origin + src };

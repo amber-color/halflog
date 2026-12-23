@@ -63,7 +63,7 @@ export function convert(html) {
         if (!link.drop) {
           if (/^!\[/.test(inner.trim()) && /\.(jpe?g|png|gif|webp)$/i.test(href)) out += inner;
           else {
-            const own = href.match(/^https?:\/\/ame\.holy\.jp\/([\w%-]+)\/?$/);
+            const own = href.match(/^(?:https?:\/\/ame\.holy\.jp)?\/([\w%-]+)\/?$/);
             const to = /\.pdf$/i.test(href) ? mark({ pdf: href }) : own ? `/${slugOf(own[1])}` : href.replace(/[()\s]/g, (c) => "%" + c.charCodeAt(0).toString(16));
             out += /^!\[/.test(inner.trim()) ? `${inner}\n[${to}](${to})` : inner.trim() ? `[${inner.trim().replace(/(?<!\\)[[\]]/g, "\\$&")}](${to})` : "";
           }
@@ -75,7 +75,8 @@ export function convert(html) {
   return { body: out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(), files, unknown: [...unknown] };
 }
 
-export async function importPost(env, id, dry) {
+/** Copies up to 12 pictures at a time; call again until `remaining` is 0. */
+export async function importPost(env, id, dry, existing) {
   const response = await fetch(`${SITE}/wp-json/wp/v2/posts/${id}?_embed=wp:featuredmedia,wp:term`, { headers: { "user-agent": "halflog" } });
   if (!response.ok) throw new Error(`読み込めませんでした（${response.status}）。`);
   const p = await response.json();
@@ -89,26 +90,26 @@ export async function importPost(env, id, dry) {
   }
   const names = [...new Set((p._embedded?.["wp:term"] ?? []).flat().map((t) => decodeEntities(t.name)).filter((n) => n && n !== "未分類"))];
   if (names.length) body += "\n\n" + names.map((n) => "#" + n.replace(/[\s・]+/g, "_")).join(" ");
+  body = body.replace(/\u0001(\d+)\u0001/g, (_, n) => encodeURI(decodeURI(files[n].pdf ?? files[n].src)));
+  const slug = slugOf(p.slug);
+  const old = await existing(slug);
+  if (old) body = old.body;
   const failed = [];
-  const places = [];
+  let done = 0, remaining = 0;
   for (const f of files) {
-    if (dry) { places.push(f.pdf ?? f.src); continue; }
-    if (f.pdf) {
-      const to = await copyPdf(env, f.pdf);
-      if (!to) failed.push(f.pdf);
-      places.push(to ?? encodeURI(f.pdf));
-      continue;
-    }
-    const to = await copy(env, f.src).catch((e) => void failed.push(`${f.src} ${e.message}`));
-    places.push(to ?? f.src);
-    if (!to || !/\.jpe?g$/i.test(f.small)) continue;
+    const from = encodeURI(decodeURI(f.pdf ?? f.src));
+    if (dry || !body.includes(`(${from})`)) continue;
+    if (done >= 12) { remaining++; continue; }
+    done++;
+    const to = f.pdf ? await copyPdf(env, f.pdf) : await copy(env, f.src).catch(() => null);
+    if (!to) { failed.push(from); continue; }
+    body = body.replaceAll(`(${from})`, `(${to})`);
+    if (f.pdf || !/\.jpe?g$/i.test(f.small)) continue;
     const small = await fetch(f.small).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
     if (small && small.byteLength < 500000) await env.MEDIA.put(thumbKey(to.slice(7)), small, { httpMetadata: { contentType: "image/jpeg" } });
   }
-  if (failed.length && !dry) throw new Error("写せなかったファイル: " + failed.join(", "));
-  body = body.replace(/\u0001(\d+)\u0001/g, (_, n) => places[n]);
   return {
-    post: { title: decodeEntities(p.title.rendered), slug: slugOf(p.slug), date: p.date.replace("T", " ").slice(0, 16), body },
-    report: { files: files.length, unknown, left: body.match(/&\w+;/g) ?? [], link: p.link },
+    post: { title: decodeEntities(p.title.rendered), slug, id: old?.id, date: p.date.replace("T", " ").slice(0, 16), body },
+    report: { files: files.length, copied: done, remaining, failed, unknown, left: body.match(/&\w+;/g) ?? [], link: p.link },
   };
 }
