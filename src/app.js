@@ -183,37 +183,35 @@ async function route(ctx, request, path) {
   if (request.method !== "GET" && request.method !== "HEAD") return send("Method Not Allowed", 405, "text/plain", { allow: "GET, HEAD" });
 
   const n = Math.min(Math.max(parseInt(url.searchParams.get("page"), 10) || 1, 1), 5000);
-  const q = asked(url);
-  const titled = (name) => (q ? `「${q}」の検索結果 - ${name}` : name);
-  const nothing = q && { empty: "見つかりませんでした。別の言葉で試してください。" };
   const show = async (options, extra = {}) => {
-    const found = await db.list(env.DB, { ...options, q, page: n });
-    const { title, ...rest } = { ...extra, ...nothing };
+    const found = await db.list(env.DB, { ...options, page: n });
+    const { title, ...rest } = extra;
     await withCards(ctx, found.posts.filter((p) => !p.title));
     return send(view.page(ctx, { title, body: view.timeline(ctx, { ...found, page: n, ...rest }) }));
   };
   if (path === "/" && ctx.settings.graph === "on") return send(view.home(ctx));
-  if (path === "/" || (path === "/all" && !q)) return show({});
+  if (path === "/" || (path === "/all" && !url.searchParams.get("q"))) return show({});
   if (path === "/new") return ctx.admin ? send(view.newPage(ctx)) : go("/admin");
-  if (path === "/posts") return show({ kind: "posts" }, { title: titled("記事"), heading: "記事", empty: "まだ記事がありません。" });
-  if (path === "/notes") return show({ kind: "notes" }, { title: titled("つぶやき"), heading: "つぶやき", empty: "まだつぶやきがありません。" });
+  if (path === "/posts") return show({ kind: "posts" }, { title: "記事", heading: "記事", empty: "まだ記事がありません。" });
+  if (path === "/notes") return show({ kind: "notes" }, { title: "つぶやき", heading: "つぶやき", empty: "まだつぶやきがありません。" });
   if (path === "/images") {
-    const found = await db.list(env.DB, { kind: "images", q, page: n });
-    return send(view.page(ctx, { title: titled("画像"), body: view.gallery(ctx, { ...found, page: n, ...nothing }) }));
+    const found = await db.list(env.DB, { kind: "images", page: n });
+    return send(view.page(ctx, { title: "画像", body: view.gallery(ctx, { ...found, page: n }) }));
   }
   if (path === "/calendar") return showCalendar(ctx);
-  if (path === "/hits.json") return json(await db.hits(env.DB, q));
+  if (path === "/hits.json") return json(await db.hits(env.DB, asked(url)));
   if (path === "/graph.json") return json(await db.graph(env.DB, url.origin));
   if (path === "/feed.xml") return send(view.feed(ctx, (await db.list(env.DB)).posts), 200, "application/rss+xml; charset=utf-8");
   if (path === "/search" || path === "/all") {
+    const q = asked(url);
     if (!q) return go("/");
     // The map looks for the word itself; /all?q= is the same search as a list.
     if (path === "/search" && ctx.settings.graph === "on") return send(view.home(ctx, q));
-    return show({}, { title: `「${q}」の検索結果`, heading: `「${q}」の検索結果` });
+    return show({ q }, { title: `「${q}」の検索結果`, heading: `「${q}」の検索結果`, empty: "見つかりませんでした。別の言葉で試してください。" });
   }
   if (path.startsWith("/tag/")) {
     const tag = path.slice(5).toLowerCase();
-    return show({ tag }, { title: titled(`#${tag}`), heading: `#${tag}`, empty: "このタグの投稿はありません。" });
+    return show({ tag }, { title: `#${tag}`, heading: `#${tag}`, empty: "このタグの投稿はありません。" });
   }
   const name = path.slice(1);
   if (!name || name.includes("/")) return null;

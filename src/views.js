@@ -54,9 +54,6 @@ const codeTools = `<span class="code-tools" hidden><button type="button" data-do
 const bodyOf = (ctx, post) => render(post.body, { note: !post.title, card: cardFor(ctx) }).html
   .replace(/<pre>[^]*?<\/pre>/g, (pre) => `<div class="code">${pre}${codeTools}</div>`);
 
-// Searching from a list looks through that list; from anywhere else, through everything.
-const isList = (path) => /^\/(posts|notes|images|all|tag\/.+)$/.test(path);
-
 export function page(ctx, { title, body, description, image, type = "website", noindex = false, stage = false }) {
   const { settings, url, admin } = ctx;
   const full = title ? `${title} - ${settings.title}` : settings.title;
@@ -81,7 +78,7 @@ ${settings.icon ? `<link rel="icon" href="${esc(settings.icon)}" type="image/png
 ${/<article class="(note|post)"|<img /.test(body) ? '<script src="/rise.js"></script>\n' : ""}</head>
 <body${stage ? ' class="stage"' : ""}>
 <header class="site">
-<form class="search" action="${isList(url.pathname) ? esc(url.pathname) : "/search"}" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(url.pathname === "/search" || isList(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
+<form class="search" action="/search" role="search"><span class="lens"><i></i></span><input type="search" name="q" ${named("検索")} placeholder=" " enterkeyhint="search" autocomplete="off" value="${esc(["/search", "/all"].includes(url.pathname) ? url.searchParams.get("q") ?? "" : "")}"></form>
 <a class="name" href="/">${settings.icon && settings.icon_by_name === "on" ? `<img src="${esc(settings.icon)}" alt="">` : ""}${esc(settings.title)}</a>
 ${settings.description ? `<p>${esc(settings.description)}</p>` : ""}
 </header>
@@ -122,12 +119,12 @@ function pagerFor(ctx, n, more) {
 }
 
 /** Every picture as a square; each one opens the post it belongs to. */
-export function gallery(ctx, { posts, more, page: n, empty = "まだ画像がありません。" }) {
+export function gallery(ctx, { posts, more, page: n }) {
   const cells = posts.flatMap((post) =>
     images(post.body).map(({ src, alt }) => {
       return `<a href="${pathOf(post)}"><img src="${esc(thumb(src))}" alt="${esc(alt || post.title || excerpt(post.body, 40) || "画像")}" loading="lazy"></a>`;
     }));
-  return `<h1 class="heading">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : `<p class="empty">${esc(empty)}</p>`}${pagerFor(ctx, n, more)}`;
+  return `<h1 class="heading">画像</h1>${cells.length ? `<div class="gallery">${cells.join("")}</div>` : '<p class="empty">まだ画像がありません。</p>'}${pagerFor(ctx, n, more)}`;
 }
 
 /** The front page: the map fills the screen. */
