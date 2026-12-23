@@ -156,7 +156,7 @@
     const edge = (k, pick) => pick(...all.map((n) => n.ball.at[k] + n.off[k]));
     lookTo = tag ? [0, 1, 2].map((k) => (edge(k, Math.min) + edge(k, Math.max)) / 2) : [0, 0, 0];
     const far = Math.max(12, ...all.map((n) => Math.hypot(...n.ball.at.map((v, k) => v + n.off[k] - lookTo[k]))));
-    zoomTo = tag ? clamp((reach / (far * 0.9)) * LEAST, 0.75, MOST) : 1;
+    zoomTo = tag ? clamp((reach / (far * 1.05)) * LEAST, 0.75, MOST) : 1;
   }
 
   // --- Search. `hits` are the dots found, in the order the turning figure brings them round.

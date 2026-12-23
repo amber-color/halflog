@@ -172,7 +172,7 @@ main > .editor { border-bottom: 1px solid var(--line); }
 .stage .site > *, .stage footer a { pointer-events: auto; }
 .stage .site p { pointer-events: none; }
 .stage .site .name, .stage .site p { text-shadow: 0 0 3px var(--bg), 0 0 7px var(--bg); }
-.stage .search { top: 1.25rem; right: max(.5rem, env(safe-area-inset-right)); }
+.stage .search { pointer-events: none; top: 1.25rem; right: max(.5rem, env(safe-area-inset-right)); }
 .stage footer { bottom: max(1.25rem, env(safe-area-inset-bottom)); right: auto; padding-top: 0; }
 .stage .links { margin: 0; min-height: 2.75rem; }
 .stage .links a { background: radial-gradient(closest-side, var(--bg) 50%, transparent); }
