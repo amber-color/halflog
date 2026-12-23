@@ -1,0 +1,20 @@
+{
+  "name": "halflog-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild index.js --bundle --minify --format=iife --target=safari15,chrome100,firefox100 --charset=utf8 \"--banner:js=/* halflog editor. Built from editor/ - do not edit. Licenses: /licenses.txt */\" --outfile=../public/app.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-gapcursor": "^1.4.1",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.45.0"
+  }
+}

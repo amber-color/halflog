@@ -4,10 +4,11 @@ Half blog, half microblog. Add a title and it's a post; leave it out and it's a 
 
 [日本語](README.ja.md)
 
-Runs on Cloudflare Pages with D1 (text) and R2 (images). No build step and no dependencies. The interface is in Japanese for now.
+Runs on Cloudflare Pages with D1 (text) and R2 (images). Nothing to build when you deploy. The interface is in Japanese for now.
 
 ## Features
 
+- A visual editor with headings, bold, lists, quotes, links, code and undo. Switch to plain Markdown at any time; that is what gets saved
 - Posts and notes in one timeline, with separate lists for each
 - A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
 - Drafts, hashtags, search, RSS and link previews
@@ -34,7 +35,7 @@ Never commit your password. To sign out every device, change `ADMIN_PASSWORD` an
 
 ## Writing
 
-`# heading`, `**bold**`, `` `code` ``, `- list`, `1. list`, `> quote`, `[text](url)`, `![alt](url)`, `---`, fenced code and `#hashtag`. Raw HTML is shown as text.
+`# heading`, `**bold**`, `` `code` ``, `- list`, `1. list`, `> quote`, `[text](url)`, `![alt](url)`, `---`, fenced code and `#hashtag`. A backslash keeps a symbol as it is (`\*`). Raw HTML is shown as text.
 
 ## Development
 
@@ -43,6 +44,12 @@ npx wrangler pages dev public --d1 DB --r2 MEDIA -b ADMIN_PASSWORD=local-passwor
 node --test
 ```
 
+`public/app.js` is built from `editor/` and committed, so deploying needs no build. After changing the editor or `src/markdown.js`:
+
+```sh
+cd editor && npm install && npm run build
+```
+
 ## License
 
-MIT
+MIT. The editor uses [ProseMirror](https://prosemirror.net/), also MIT; see `public/licenses.txt`.
