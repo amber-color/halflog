@@ -1,2 +1,48 @@
 # halflog
-Half blog, half microblog.
+
+Half blog, half microblog. Add a title and it's a post; leave it out and it's a note.
+
+[日本語](README.ja.md)
+
+Runs on Cloudflare Pages with D1 (text) and R2 (images). No build step and no dependencies. The interface is in Japanese for now.
+
+## Features
+
+- Posts and notes in one timeline, with separate lists for each
+- A permanent URL for everything: `/123` for notes, `/your-slug` for posts. Old addresses forward when a slug changes or a note becomes a post
+- Drafts, hashtags, search, RSS and link previews
+- Image upload. Photos are resized in the browser, which also removes location data (GIFs are sent as they are)
+- Light and dark themes
+
+## Setup
+
+1. Fork this repository.
+2. In Cloudflare, create a D1 database and an R2 bucket. Any names will do.
+3. Create a **Pages** project from your fork. Leave the framework and build command empty, and set the build output directory to `public`. The project name becomes `<name>.pages.dev`.
+4. In the project's settings, add:
+
+   | Type | Name | Value |
+   |---|---|---|
+   | D1 binding | `DB` | your database |
+   | R2 binding | `MEDIA` | your bucket |
+   | Secret | `ADMIN_PASSWORD` | 12 characters or more |
+   | Variable (optional) | `TIMEZONE` | e.g. `Europe/Paris`; the default is `Asia/Tokyo` |
+
+5. Redeploy so the settings take effect, then sign in at `/admin`. Tables are created on the first visit.
+
+Never commit your password. To sign out every device, change `ADMIN_PASSWORD` and redeploy.
+
+## Writing
+
+`# heading`, `**bold**`, `` `code` ``, `- list`, `1. list`, `> quote`, `[text](url)`, `![alt](url)`, `---`, fenced code and `#hashtag`. Raw HTML is shown as text.
+
+## Development
+
+```sh
+npx wrangler pages dev public --d1 DB --r2 MEDIA -b ADMIN_PASSWORD=local-password
+node --test
+```
+
+## License
+
+MIT
